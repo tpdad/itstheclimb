@@ -99,35 +99,92 @@ const Docs = (() => {
     }
 
     // ----- Records and Dynasty Rankings (both from the Dynasty Rankings workbook) -----
+    // Every name and number below is the workbook's. Sleeper is used only to find a team's logo and where it plays now.
+    const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+    async function teamIndex() {
+        try {
+            const lvs = await Promise.all(ITC.levels.map(Sleeper.level));
+            return [].concat.apply([], lvs.map(lv => lv.teams.map(t => ({ t, lv }))));
+        } catch (e) { return []; }
+    }
+    function findTeam(idx, name) {
+        const n = norm(name);
+        if (!n) return null;
+        return idx.find(x => norm(x.t.name) === n) || idx.find(x => norm(x.t.name).indexOf(n) >= 0 || n.indexOf(norm(x.t.name)) >= 0) || null;
+    }
+    const crest = (m, big) => m && m.t.logo ? '<img class="logo' + (big ? ' big' : '') + '" src="' + esc(m.t.logo) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
+        : '<span class="logo' + (big ? ' big' : '') + '"></span>';
+    const where = m => m ? '<span class="lvdot lv-' + m.lv.key + '"></span>' + esc(m.lv.name) : '';
+    const TROPHY = '<svg viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><path d="M14 6h20v10c0 8-4 13-10 13S14 24 14 16Z" fill="#D9A766" stroke="#1B1B3A" stroke-width="3.5" stroke-linejoin="round"/><path d="M14 10H7c0 7 3 11 8 11M34 10h7c0 7-3 11-8 11" fill="none" stroke="#1B1B3A" stroke-width="3.5" stroke-linecap="round"/><path d="M24 29v7M15 42h18M18 36h12v6H18Z" fill="#7A4522" stroke="#1B1B3A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 10v5c0 3 1 6 3 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/></svg>';
+
     async function records() {
         const d = await load('rankings');
-        const rows = d.sheets.Records;
-        return '<h2>Records</h2>' + source(d) + table(rows.slice(1), rows[0]);
+        const rows = d.sheets.Records, idx = await teamIndex();
+        let h = '<h2>Records</h2>' + source(d) + '<div class="recs">';
+        rows.slice(1).filter(r => r[0]).forEach(r => {
+            const m = findTeam(idx, r[1]);
+            const val = String(r[2] || ''), cut = val.indexOf(' (');
+            h += '<div class="rec"><span class="rt">' + TROPHY + '</span><span class="rl">' + esc(r[0]) + '</span>' +
+                (val ? '<b class="rv">' + esc(cut > 0 ? val.slice(0, cut) : val) + '</b>' : '') +
+                (cut > 0 ? '<span class="rn">' + esc(val.slice(cut + 1).replace(/^\(|\)$/g, '')) + '</span>' : '') +
+                '<span class="rh">' + crest(m) + (m ? '<a href="#team/' + m.lv.key + '/' + m.t.rosterId + '">' + esc(r[1]) + '</a>' : esc(r[1])) + '</span></div>';
+        });
+        return h + '</div><p class="small muted">A matched record is shared, and each holder keeps the full bonus.</p>';
     }
-    function standings(sheet) {
+    function standings(sheet, idx, fancy) {
         const head = sheet[1];
         const rows = sheet.slice(2).filter(r => r[0]).map(r => ({ r, score: parseFloat(r[1]) }));
         rows.sort((a, b) => b.score - a.score);
         rows.forEach((x, i) => { x.rank = i && rows[i - 1].score === x.score ? rows[i - 1].rank : i + 1; });
         const col = start => head.findIndex(c => c.toLowerCase().indexOf(start) === 0);
-        const pick = [['win %', 'Win %'], ['wins', 'Wins'], ['losses', 'Losses'], ['seasons in top', 'Seasons in Top Level'], ['record/bonus', 'Record / bonus']]
-            .map(p => [col(p[0]), p[1]]).filter(p => p[0] >= 0);
-        let h = '<p class="small muted">' + esc(sheet[0].filter(Boolean).join(' · ')) + '</p><div class="scroll"><table><thead><tr><th></th><th>' +
-            esc(head[0]) + '</th><th class="num">Score</th>' + pick.map(p => '<th' + (p[1].indexOf('Record') ? ' class="num"' : '') + '>' + esc(p[1]) + '</th>').join('') +
-            '</tr></thead><tbody>';
+        const C = { winp: col('win %'), w: col('wins'), l: col('losses'), seasons: col('seasons in top'), rec: col('record/bonus'),
+            champ: col('championships'), second: col('second place'), third: col('third place') };
+        const val = (x, c) => c >= 0 ? String(x.r[c] == null ? '' : x.r[c]).trim() : '';
+        const tags = x => {
+            const out = [];
+            const n = (c, one, many) => { const v = parseInt(val(x, c), 10); if (v > 0) out.push(v === 1 ? one : v + ' ' + many); };
+            n(C.champ, 'Champion', 'championships'); n(C.second, 'Runner-up', 'runner-up finishes'); n(C.third, 'Third place', 'third places');
+            val(x, C.rec).split(',').map(t => t.trim()).filter(Boolean).forEach(t => out.push('Record: ' + t));
+            return out.map(t => '<span class="tag' + (/^Champion|championships$/.test(t) ? ' gold' : '') + '">' + esc(t) + '</span>').join(' ');
+        };
+        const wl = x => (val(x, C.w) || '0') + '-' + (val(x, C.l) || '0');
+        let h = '<p class="small muted">' + esc(sheet[0].filter(Boolean).join(' · ')) + '</p>';
+        if (!fancy) {
+            const pick = [[C.winp, 'Win %'], [C.w, 'Wins'], [C.l, 'Losses'], [C.seasons, 'Seasons in Top Level'], [C.rec, 'Record / bonus']].filter(p => p[0] >= 0);
+            h += '<div class="scroll"><table><thead><tr><th></th><th>' + esc(head[0]) + '</th><th class="num">Score</th>' +
+                pick.map(p => '<th' + (p[1].indexOf('Record') ? ' class="num"' : '') + '>' + esc(p[1]) + '</th>').join('') + '</tr></thead><tbody>';
+            rows.forEach(x => {
+                h += '<tr><td class="rank">' + x.rank + '</td><td><b>' + esc(x.r[0]) + '</b></td><td class="num">' + x.score.toFixed(2) + '</td>' +
+                    pick.map(p => '<td' + (p[1].indexOf('Record') ? ' class="num"' : '') + '>' + esc(x.r[p[0]]) + '</td>').join('') + '</tr>';
+            });
+            return h + '</tbody></table></div>';
+        }
+        const top = Math.max.apply(null, rows.map(x => x.score).concat([1]));
+        const link = (x, m) => m ? '<a href="#team/' + m.lv.key + '/' + m.t.rosterId + '">' + esc(x.r[0]) + '</a>' : esc(x.r[0]);
+        // The first three, as cards. The leader's card wears the leader's colours.
+        h += '<div class="podium">' + rows.filter(x => x.rank <= 3).slice(0, 3).map(x => {
+            const m = findTeam(idx, x.r[0]);
+            return '<div class="pod p' + x.rank + '"><span class="pr">' + x.rank + '</span>' + crest(m, true) + '<span class="pn">' + link(x, m) + '</span>' +
+                '<b class="ps">' + x.score.toFixed(2) + '</b><span class="pm">' + esc(wl(x)) + (val(x, C.winp) ? ' · ' + esc(val(x, C.winp)) + '% wins' : '') +
+                (val(x, C.seasons) ? ' · ' + esc(val(x, C.seasons)) + ' seasons up top' : '') + '</span><span class="pt">' + tags(x) + '</span></div>';
+        }).join('') + '</div>';
+        h += '<div class="scroll"><table class="dyn"><thead><tr><th></th><th>' + esc(head[0]) + '</th><th>Score</th><th class="num">W-L</th>' +
+            '<th class="num opt">Win %</th><th class="num opt">Seasons</th><th class="opt">Honours</th></tr></thead><tbody>';
         rows.forEach(x => {
-            h += '<tr><td class="rank">' + x.rank + '</td><td><b>' + esc(x.r[0]) + '</b></td><td class="num">' + x.score.toFixed(2) + '</td>' +
-                pick.map(p => '<td' + (p[1].indexOf('Record') ? ' class="num"' : '') + '>' + esc(x.r[p[0]]) + '</td>').join('') + '</tr>';
+            const m = findTeam(idx, x.r[0]);
+            h += '<tr' + (x.rank === 1 ? ' class="lead1"' : '') + '><td class="rank">' + x.rank + '</td><td><div class="team">' + crest(m) + '<span><b>' + link(x, m) +
+                '</b><small class="muted wh">' + where(m) + '</small></span></div></td><td class="sc"><b>' + x.score.toFixed(2) + '</b><span class="bar"><i style="width:' +
+                Math.max(0, Math.min(100, x.score / top * 100)).toFixed(1) + '%"></i></span></td><td class="num">' + esc(wl(x)) + '</td><td class="num opt">' +
+                esc(val(x, C.winp)) + '</td><td class="num opt">' + esc(val(x, C.seasons)) + '</td><td class="opt">' + tags(x) + '</td></tr>';
         });
-        h += '</tbody></table></div><details><summary>Every column from the workbook</summary>' + table(rows.map(x => x.r), head) + '</details>';
-        return h;
+        return h + '</tbody></table></div><details><summary>Every column from the workbook</summary>' + table(rows.map(x => x.r), head) + '</details>';
     }
     async function rankings() {
         const d = await load('rankings');
-        const S = d.sheets;
-        return '<h2>Dynasty Rankings</h2>' + source(d) + standings(S.Rankings) +
+        const S = d.sheets, idx = await teamIndex();
+        return '<h2>Dynasty Rankings</h2>' + source(d) + standings(S.Rankings, idx, true) +
             '<details><summary>How points are scored</summary>' + table(S.Scoring) + '</details>' +
-            '<details><summary>Retired</summary>' + standings(S.Retired) + '</details>';
+            '<details><summary>Retired</summary>' + standings(S.Retired, [], false) + '</details>';
     }
 
     // Who is first in the Dynasty Rankings: the top score in the workbook, with anyone tied.

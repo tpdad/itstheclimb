@@ -59,13 +59,13 @@ const Offseason = (() => {
             'They do not apply in the Mid League or The Cellar.</p>' + banner(d) +
             '<p class="cta"><a class="btn" href="#offseason/list">See the drop list</a></p>';
 
-        h += '<h2>Where each team stands</h2><div class="scroll"><table><thead><tr><th>Team</th><th class="num">Top 100 players</th>' +
+        h += '<h2>Where each team stands</h2><div class="scroll"><table><thead><tr><th>Team</th><th class="num">Players on the list</th>' +
             '<th class="num">Points held</th><th>Too many good players</th></tr></thead><tbody>';
         lv.teams.map(t => ({ t, s: sheet(d, t) })).sort((a, b) => b.s.points - a.s.points || a.t.name.localeCompare(b.t.name)).forEach(x => {
             h += '<tr><td>' + teamLink(x.t) + '</td><td class="num">' + x.s.scoring.length + '</td><td class="num">' + x.s.points +
                 '</td><td>' + (x.s.over.length ? esc(overText(x.s)) : '<span class="muted">No</span>') + '</td></tr>';
         });
-        h += '</tbody></table></div><p class="small muted">Points held is what a team’s top 100 players are worth on this list. ' +
+        h += '</tbody></table></div><p class="small muted">Points held is what a team’s players on the list are worth. ' +
             'It is not what the team owes. Open a team for its full sheet.</p>';
 
         h += '<h2>Points each team must drop</h2><div class="scroll"><table><thead><tr><th>Season finish</th><th class="num">Points</th></tr></thead><tbody>' +
@@ -84,17 +84,16 @@ const Offseason = (() => {
         h += '<h2>Points by tier</h2><div class="scroll"><table><thead><tr><th>Tier</th><th>Ranks</th><th class="num">Points each</th></tr></thead><tbody>';
         d.scale.forEach((p, i) => {
             const rs = d.overall.filter(r => r[4] === i + 1);
-            const last = i + 1 === d.lastTier ? Math.min(100, rs[rs.length - 1][0]) : rs[rs.length - 1][0];
+            const last = rs[rs.length - 1][0];
             h += '<tr><td>Tier ' + (i + 1) + '</td><td>' + rs[0][0] + ' to ' + last + '</td><td class="num">' + p + '</td></tr>';
         });
-        h += '</tbody></table></div><p class="small muted">Only the top 100 players carry points. The top 100 add up to ' + d.top100Total + ' points on this list.</p>';
+        h += '</tbody></table></div><p class="small muted">Every player in a tier is worth the same, including those in the last tier who rank past 100. The top 100 add up to ' + d.top100Total + ' points on this list.</p>';
 
         h += '<h2>The list</h2><div class="scroll"><table class="droplist"><thead><tr><th class="num">Rank</th><th>Player</th><th>Pos</th>' +
             '<th class="opt">NFL</th><th class="num">Points</th><th>Top Level team</th></tr></thead><tbody>';
-        let tier = 0, cut = false;
+        let tier = 0;
         d.overall.forEach(r => {
-            if (r[0] > 100 && !cut) { cut = true; h += '<tr class="tierrow"><td colspan="6">Outside the top 100: no points</td></tr>'; }
-            else if (r[4] !== tier) h += '<tr class="tierrow"><td colspan="6">Tier ' + r[4] + '</td></tr>';
+            if (r[4] !== tier) h += '<tr class="tierrow"><td colspan="6">Tier ' + r[4] + '</td></tr>';
             tier = r[4];
             h += '<tr' + (r[6] ? '' : ' class="out"') + '><td class="num">' + r[0] + '</td><td><b>' + esc(r[1]) + '</b></td><td>' + esc(r[2]) +
                 '</td><td class="opt">' + esc(r[3]) + '</td><td class="num">' + (r[6] || '–') + '</td><td>' + who(r[5]) + '</td></tr>';
@@ -119,7 +118,7 @@ const Offseason = (() => {
         const fact = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
         let h = '<p><a href="#offseason">&larr; Offseason</a></p><h1>' + esc(t.name) + '</h1><p class="lede">Offseason sheet. ' +
             '<a href="#team/top/' + t.rosterId + '">Team page</a></p>' + banner(d);
-        h += '<div class="facts">' + fact('Top 100 players', s.scoring.length) + fact('Points held', s.points) +
+        h += '<div class="facts">' + fact('Players on the list', s.scoring.length) + fact('Points held', s.points) +
             fact('Too many good players', s.over.length ? 'Yes' : 'No') + '</div>';
 
         h += '<h2>Your players on the list</h2>';
@@ -129,9 +128,8 @@ const Offseason = (() => {
             '</td><td><b>' + esc(r[1]) + '</b></td><td>' + esc(r[2]) + '</td><td class="num">' + r[4] + '</td><td class="num">' + (r[6] || '–') +
             '</td></tr>').join('') + '<tr class="sum"><td></td><td><b>Total</b></td><td></td><td></td><td class="num"><b>' + s.points +
             '</b></td></tr></tbody></table></div>';
-        if (s.listed.some(r => !r[6])) h += '<p class="small muted">Players ranked below 100 carry no points.</p>';
         if (s.scoring.length < 8) h += '<div class="note"><p><b>Fewer than 8 on the list.</b> This team has ' + plural(s.scoring.length, 'player') +
-            ' in the top 100. The Constitution has an exception for this:</p>' + rules(d.exceptions) + '</div>';
+            ' in the posted tiers. The Constitution has an exception for this:</p>' + rules(d.exceptions) + '</div>';
 
         h += '<h2>What you will owe</h2><p>Set by where you finish the season.</p><div class="scroll"><table><thead><tr><th>Season finish</th>' +
             '<th class="num">Points to drop</th></tr></thead><tbody>' + d.owed.map(o => '<tr><td>' + esc(o[0]) + '</td><td class="num">' + o[1] +

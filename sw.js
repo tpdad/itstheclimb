@@ -16,7 +16,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
     const url = new URL(event.request.url);
     if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;   // Sleeper, database: left alone
-    if (url.pathname.indexOf('/arcade/') >= 0 || /desk\.html$/.test(url.pathname)) return;
+    if (url.pathname.indexOf('/duet/') >= 0 || /desk\.html$/.test(url.pathname)) return;
     event.respondWith(
         fetch(event.request).then(res => {
             if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(event.request, copy)); }
