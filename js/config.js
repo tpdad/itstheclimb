@@ -53,6 +53,19 @@ const ITC = {
         "868646780299010048": "The Bog Cloggers",
         "aidanwhite234": "The Bog Cloggers"
     },
+    // FantasyPros Dynasty Trade Value Chart. UPDATE ON THE 1ST OF EACH MONTH: the four addresses come from the new month's article
+    // (each position's chart has a "Get the data" address ending in dataset.csv), and the pick values from its two pick tables.
+    // Picks use the superflex value for the middle of the round, because the slot is not known until the draft order is set:
+    // 2027 1st = mean of picks 1.06 and 1.07; 2nd and 3rd = the "Mid" lines. 2028 1st = the 1.04-1.06 line; 2nd and 3rd = mean of Early and Late.
+    // 2029 is not on the chart, so 2028's figures are used. The same lines are in duet/weekfacts.js: change both together.
+    tradeChart: {
+        label: 'FantasyPros Dynasty Trade Value Chart, December 2026',
+        QB: ['https://datawrapper.dwcdn.net/lg4N3/1/dataset.csv', 'SF Value'],
+        RB: ['https://datawrapper.dwcdn.net/noNIP/1/dataset.csv', 'Trade Value'],
+        WR: ['https://datawrapper.dwcdn.net/8aLhc/1/dataset.csv', 'Trade Value'],
+        TE: ['https://datawrapper.dwcdn.net/dEwpT/1/dataset.csv', 'TEP Value'],
+        picks: { 2027: { 1: 57, 2: 39, 3: 28 }, 2028: { 1: 43, 2: 23, 3: 10 }, 2029: { 1: 43, 2: 23, 3: 10 } }
+    },
     // The league database: weekly write-ups and the commissioner's messages.
     feed: { project: 'itc-league', collection: 'feed', updates: 'updates' }
 };

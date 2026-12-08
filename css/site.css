@@ -342,3 +342,25 @@ table.dyn .team span { display: flex; flex-direction: column; } table.dyn .wh { 
 @media (max-width: 900px) { .podium { grid-template-columns: 1fr; gap: 26px; } .recs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .recs { grid-template-columns: 1fr; } table.dyn td.sc { min-width: 110px; } }
 
+/* Power rankings and trade values, 2026-12-08 */
+.tabs.sub a { font-size: .9rem; padding: 4px 12px 6px; }
+.pod.plain.p1 { background-color: var(--accent); color: #fff; background-image: linear-gradient(180deg, rgba(255,255,255,.2) 0, rgba(255,255,255,0) 46%); }
+.pod.plain.p1 .ps { color: var(--accent-hi); } .pod.plain.p1 .pm { color: #E6DAF0; } .pod.plain.p1 .pr { background: var(--accent-2); }
+th.sel { text-decoration: underline; }
+.trade .tv { margin-top: 6px; font-size: .9rem; } .trade .tv .tag { margin: 0 6px 0 0; }
+
+/* Offseason pages, restyled 2026-12-08 */
+.banner .blogo { height: 96px; width: auto; flex: none; filter: drop-shadow(3px 3px 0 rgba(27,27,58,.35)); }
+.banner .sub a { color: var(--dark); }
+.owed { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 12px 8px 14px 0; }
+.ow { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 14px 10px; border: 3px solid var(--out); border-radius: 16px;
+    background: var(--card); background-image: var(--glass); box-shadow: 5px 5px 0 var(--out); }
+.ow b { font-family: var(--disp); font-weight: 400; font-size: 2.4rem; line-height: 1; color: var(--link); } .ow span { font-weight: 700; font-size: .9rem; }
+.stepsg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 12px 8px 14px 0; }
+.stepc { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 3px solid var(--out); border-radius: 14px; background: var(--card); background-image: var(--glass); box-shadow: 4px 4px 0 var(--out); }
+.stepc .sn { flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--disp); color: var(--dark);
+    background: var(--accent-2); border: 3px solid var(--dark); box-shadow: var(--puff); }
+.tag.hot { background-color: var(--accent-hi); }
+@media (max-width: 900px) { .owed { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stepsg { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .banner .blogo { height: 64px; } }
+

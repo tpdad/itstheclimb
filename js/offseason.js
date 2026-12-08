@@ -29,6 +29,9 @@ const Offseason = (() => {
     const credit = d => '<p class="small muted">Ranks and tiers are from the FantasyPros dynasty rankings (expert consensus), read on ' +
         day(d.pulled) + '. Points and rules are from ' + esc(d.constitution) + '. Rosters are from Sleeper as they stand now. Top Level only.</p>';
     const teamLink = t => '<a href="#offseason/team/' + t.rosterId + '">' + esc(t.name) + '</a>';
+    const logo = (t, big) => t.logo ? '<img class="logo' + (big ? ' big' : '') + '" src="' + esc(t.logo) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
+        : '<span class="logo' + (big ? ' big' : '') + '"></span>';
+    const teamCell = t => '<div class="team">' + logo(t) + teamLink(t) + '</div>';
 
     // What one team holds, counted from the list.
     function sheet(d, t) {
@@ -55,22 +58,23 @@ const Offseason = (() => {
     // ---------- Offseason home ----------
     async function index() {
         const { d, lv } = await load();
-        let h = '<h1>Offseason</h1><p class="lede">Drops, tiers and the dispersal draft. These rules are for the Top Level only. ' +
-            'They do not apply in the Mid League or The Cellar.</p>' + banner(d) +
+        let h = '<div class="banner"><img class="blogo" src="icons/logo.png" alt=""><div class="bn"><h1>Offseason</h1><div class="sub">Drops, tiers and the dispersal draft. ' +
+            'Top Level only: these rules do not apply in the Mid League or The Cellar.</div></div></div>' + banner(d) +
             '<p class="cta"><a class="btn" href="#offseason/list">See the drop list</a></p>';
 
-        h += '<h2>Where each team stands</h2><div class="scroll"><table><thead><tr><th>Team</th><th class="num">Players on the list</th>' +
-            '<th class="num">Points held</th><th>Too many good players</th></tr></thead><tbody>';
-        lv.teams.map(t => ({ t, s: sheet(d, t) })).sort((a, b) => b.s.points - a.s.points || a.t.name.localeCompare(b.t.name)).forEach(x => {
-            h += '<tr><td>' + teamLink(x.t) + '</td><td class="num">' + x.s.scoring.length + '</td><td class="num">' + x.s.points +
-                '</td><td>' + (x.s.over.length ? esc(overText(x.s)) : '<span class="muted">No</span>') + '</td></tr>';
+        const all = lv.teams.map(t => ({ t, s: sheet(d, t) })).sort((a, b) => b.s.points - a.s.points || a.t.name.localeCompare(b.t.name));
+        const most = Math.max.apply(null, all.map(x => x.s.points).concat([1]));
+        h += '<h2>Where each team stands</h2><div class="scroll"><table class="dyn"><thead><tr><th>Team</th><th>Points held</th><th class="num">Players on the list</th>' +
+            '<th>Too many good players</th></tr></thead><tbody>';
+        all.forEach(x => {
+            h += '<tr><td>' + teamCell(x.t) + '</td><td class="sc"><b>' + x.s.points + '</b><span class="bar"><i style="width:' + (x.s.points / most * 100).toFixed(1) +
+                '%"></i></span></td><td class="num">' + x.s.scoring.length + '</td><td>' + (x.s.over.length ? '<span class="tag hot">' + esc(overText(x.s)) + '</span>' : '<span class="muted">No</span>') + '</td></tr>';
         });
         h += '</tbody></table></div><p class="small muted">Points held is what a team’s players on the list are worth. ' +
             'It is not what the team owes. Open a team for its full sheet.</p>';
 
-        h += '<h2>Points each team must drop</h2><div class="scroll"><table><thead><tr><th>Season finish</th><th class="num">Points</th></tr></thead><tbody>' +
-            d.owed.map(o => '<tr><td>' + esc(o[0]) + '</td><td class="num">' + o[1] + '</td></tr>').join('') + '</tbody></table></div>';
-        h += '<h2>Order of events</h2><ol class="steps">' + d.order.map(o => '<li>' + esc(o[2]) + '</li>').join('') + '</ol>';
+        h += '<h2>Points each team must drop</h2><div class="owed">' + d.owed.map(o => '<div class="ow"><b>' + o[1] + '</b><span>' + esc(o[0]) + '</span></div>').join('') + '</div>';
+        h += '<h2>Order of events</h2><div class="stepsg">' + d.order.map((o, i) => '<div class="stepc"><span class="sn">' + (i + 1) + '</span><span>' + esc(o[2]) + '</span></div>').join('') + '</div>';
         h += '<p>The full rules: ' + con(d, d.a4, 'Amendment IV') + ' and ' + con(d, d.a5, 'Amendment V') + ' of the Constitution.</p>';
         h += '<h2>Still to come</h2><ul class="soon"><li>Pick points and buybacks</li><li>Set your drops</li><li>Dispersal pool</li><li>Draft room</li></ul>' + credit(d);
         return h;
@@ -79,7 +83,7 @@ const Offseason = (() => {
     // ---------- The list ----------
     async function list() {
         const { d, owner } = await load();
-        const who = id => owner[id] ? teamLink(owner[id]) : '<span class="muted">Not on a Top Level team</span>';
+        const who = id => owner[id] ? teamCell(owner[id]) : '<span class="muted">Not on a Top Level team</span>';
         let h = '<p><a href="#offseason">&larr; Offseason</a></p><h1>Drop list</h1>' + banner(d);
         h += '<h2>Points by tier</h2><div class="scroll"><table><thead><tr><th>Tier</th><th>Ranks</th><th class="num">Points each</th></tr></thead><tbody>';
         d.scale.forEach((p, i) => {
@@ -116,8 +120,8 @@ const Offseason = (() => {
         if (!t) return '<h1>Page not found</h1><p><a href="#offseason">Back to Offseason</a></p>';
         const s = sheet(d, t);
         const fact = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
-        let h = '<p><a href="#offseason">&larr; Offseason</a></p><h1>' + esc(t.name) + '</h1><p class="lede">Offseason sheet. ' +
-            '<a href="#team/top/' + t.rosterId + '">Team page</a></p>' + banner(d);
+        let h = '<p><a href="#offseason">&larr; Offseason</a></p><div class="banner">' + logo(t, true) + '<div class="bn"><h1>' + esc(t.name) + '</h1><div class="sub">Offseason sheet &middot; ' +
+            '<a href="#team/top/' + t.rosterId + '">Team page</a></div></div></div>' + banner(d);
         h += '<div class="facts">' + fact('Players on the list', s.scoring.length) + fact('Points held', s.points) +
             fact('Too many good players', s.over.length ? 'Yes' : 'No') + '</div>';
 

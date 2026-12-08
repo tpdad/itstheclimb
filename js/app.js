@@ -294,19 +294,25 @@
             (x.roster_ids || []).indexOf(t.rosterId) >= 0).sort((x, y) => (y.status_updated || 0) - (x.status_updated || 0));
         h += '<h2 id="sec-trades">Trades this season</h2>';
         if (!trades.length) h += '<p class="muted">None.</p>';
+        const V = trades.length ? await Values.load().catch(() => null) : null;
         trades.forEach(x => {
-            const side = (map, id) => Object.keys(map || {}).filter(p => map[p] === id).map(p => P(p)[0]);
-            const got = side(x.adds, t.rosterId).concat((x.draft_picks || []).filter(p => p.owner_id === t.rosterId).map(p => pickText(lv, p)))
+            // Each thing that changed hands, with today's value from the trade chart beside it. Not on the chart, or waiver budget: 0.
+            let gotV = 0, gaveV = 0;
+            const item = (text, v, add) => { if (V) { if (add) gotV += v; else gaveV += v; } return text + (V ? ' (' + v + ')' : ''); };
+            const side = (map, id, add) => Object.keys(map || {}).filter(p => map[p] === id).map(p => item(P(p)[0], V ? V.of(p) : 0, add));
+            const got = side(x.adds, t.rosterId, true).concat((x.draft_picks || []).filter(p => p.owner_id === t.rosterId).map(p => item(pickText(lv, p), Values.pick(+p.season, p.round), true)))
                 .concat((x.waiver_budget || []).filter(b => b.receiver === t.rosterId).map(b => '$' + b.amount + ' waiver budget'));
-            const gave = side(x.drops, t.rosterId).concat((x.draft_picks || []).filter(p => p.previous_owner_id === t.rosterId).map(p => pickText(lv, p)))
+            const gave = side(x.drops, t.rosterId, false).concat((x.draft_picks || []).filter(p => p.previous_owner_id === t.rosterId).map(p => item(pickText(lv, p), Values.pick(+p.season, p.round), false)))
                 .concat((x.waiver_budget || []).filter(b => b.sender === t.rosterId).map(b => '$' + b.amount + ' waiver budget'));
             const others = (x.roster_ids || []).filter(r => r !== t.rosterId).map(r => (lv.byRoster[r] || { name: 'Team ' + r }).name);
             h += '<div class="trade"><div class="small muted">' + esc(x.status_updated ? new Date(x.status_updated).toLocaleDateString(undefined,
                 { month: 'short', day: 'numeric', year: 'numeric' }) : '') + ' &middot; with ' + esc(others.join(', ')) + '</div>' +
-                '<div><b>Got:</b> ' + esc(got.join(', ') || 'nothing') + '</div><div><b>Gave:</b> ' + esc(gave.join(', ') || 'nothing') + '</div></div>';
+                '<div><b>Got:</b> ' + esc(got.join(', ') || 'nothing') + '</div><div><b>Gave:</b> ' + esc(gave.join(', ') || 'nothing') + '</div>' +
+                (V ? '<div class="tv"><span class="tag">Value now</span> got <b>' + gotV + '</b> &middot; gave <b>' + gaveV + '</b></div>' : '') + '</div>';
         });
         if (trades.length) h += '<p class="small muted">Trades as Sleeper records them for this level since the season’s league opened. ' +
-            'The team in brackets is whose pick it was originally.</p>';
+            'The team in brackets is whose pick it was originally.' + (V ? ' The number after each player or pick is its value today on the ' + esc(V.label) +
+            ' (superflex for quarterbacks, tight end premium for tight ends), not its value when the trade was made. A player not on the chart is 0; a pick uses the middle of its round.' : '') + '</p>';
         return { html: h, after: () => {
             document.querySelectorAll('[data-jump]').forEach(b => { b.onclick = () => {
                 const el = document.getElementById(b.dataset.jump);
@@ -458,9 +464,92 @@
     }
 
     // ---------- Rankings ----------
-    async function rankings() {
-        return '<h1>Rankings</h1>' + await Docs.rankings() +
-            '<h2>Power rankings</h2><div class="note">Coming soon.</div><p class="muted">Power Ranking, Roster Score and Adjusted Potential.</p>';
+    const RTABS = on => '<div class="tabs"><a' + (on === 'dynasty' ? ' class="on"' : '') + ' href="#rankings">Dynasty Rankings</a><a' +
+        (on === 'power' ? ' class="on"' : '') + ' href="#rankings/power">Power Rankings</a></div>';
+    async function rankings(sub, lvl, list) {
+        if (sub === 'power') return power(lvl, list);
+        return '<h1>Rankings</h1>' + RTABS('dynasty') + await Docs.rankings();
+    }
+
+    // ---------- Power rankings (build spec, section 5). Every figure is worked out here from Sleeper and the trade chart. ----------
+    const ELIG = { QB: ['QB'], RB: ['RB'], WR: ['WR'], TE: ['TE'], K: ['K'], DEF: ['DEF'], REC_FLEX: ['WR', 'TE'], WRRB_FLEX: ['RB', 'WR'],
+        FLEX: ['RB', 'WR', 'TE'], SUPER_FLEX: ['QB', 'RB', 'WR', 'TE'] };
+    function bestLineup(m, slots, pl) {
+        // The most points this roster could have scored that week: one-position slots first, then W/T, FLEX, SFLX.
+        const pool = (m.players || []).map(id => ({ pos: (pl[id] || [])[1] || '', pts: +((m.players_points || {})[id]) || 0 })).sort((a, b) => b.pts - a.pts);
+        const order = slots.filter(x => ELIG[x]).sort((a, b) => ELIG[a].length - ELIG[b].length);
+        let sum = 0;
+        order.forEach(slot => {
+            const i = pool.findIndex(p => ELIG[slot].indexOf(p.pos) >= 0);
+            if (i >= 0) { sum += pool[i].pts; pool.splice(i, 1); }
+        });
+        return sum;
+    }
+    const PLISTS = [['power', 'Power Ranking', 'Results so far'], ['roster', 'Roster Score', 'What the roster could do'], ['adjusted', 'Adjusted Potential', 'The two combined']];
+    async function power(keyArg, listArg) {
+        const l = cfg(keyArg) || ITC.levels[0], list = PLISTS.some(p => p[0] === listArg) ? listArg : 'power';
+        const [st, lv, pl, traded, V] = await Promise.all([Sleeper.state(), Sleeper.level(l), Sleeper.players(),
+            Sleeper.tradedPicks(l.id).catch(() => []), Values.load().catch(() => null)]);
+        const wi = weekInfo(st, lv.league), lastReg = wi.playoffStart - 1;
+        const done = wi.phase === 'done' ? lastReg : wi.phase === 'pre' ? 0 : Math.min(wi.week - 1, lastReg);
+        let h = '<h1>Rankings</h1>' + RTABS('power') + '<h2>Power Rankings</h2><div class="tabs">' + ITC.levels.map(x => '<a' + (x.key === l.key ? ' class="on"' : '') +
+            ' href="#rankings/power/' + x.key + '/' + list + '">' + dot(x.key) + esc(x.name) + '</a>').join('') + '</div>';
+        if (done < 1) return h + '<div class="note">The power rankings start once the first week is in the books.</div>';
+        const weeks = await Promise.all(Array.from({ length: done }, (_, i) => Sleeper.matchups(l.id, i + 1, true).catch(() => [])));
+        const slots = (lv.league.roster_positions || []).filter(x => x !== 'BN');
+        const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+        const D = {};
+        lv.teams.forEach(t => { D[t.rosterId] = { t, pts: [], max: [], apW: 0, apG: 0 }; });
+        weeks.forEach(rows => {
+            const played = rows.filter(m => m.matchup_id != null && D[m.roster_id]);
+            played.forEach(m => {
+                const d = D[m.roster_id];
+                d.pts.push(m.points || 0); d.max.push(bestLineup(m, slots, pl));
+                played.forEach(o => { if (o !== m) { d.apG++; d.apW += m.points > o.points ? 1 : m.points === o.points ? 0.5 : 0; } });
+            });
+        });
+        const rows = lv.teams.map(t => {
+            const d = D[t.rosterId], g = t.wins + t.losses + t.ties;
+            return { t, blend: 0.7 * mean(d.pts) + 0.3 * mean(d.pts.slice(-3)), recIdx: g ? ((t.wins + 0.5 * t.ties) / g) / 0.5 * 100 : 100,
+                apIdx: d.apG ? (d.apW / d.apG) / 0.5 * 100 : 100, ap: d.apW + '-' + (d.apG - d.apW), maxAvg: mean(d.max),
+                value: V ? t.players.reduce((x, id) => x + V.of(id), 0) : 0,
+                picks: ownedPicks(lv, traded, t.rosterId).reduce((x, p) => x + ({ 1: 6, 2: 4, 3: 2 }[p.round] || 0), 0) };
+        });
+        const idx = (r, k, avg) => (avg ? r[k] / avg * 100 : 100);
+        const A = { blend: mean(rows.map(r => r.blend)), maxAvg: mean(rows.map(r => r.maxAvg)), value: mean(rows.map(r => r.value)), picks: mean(rows.map(r => r.picks)) };
+        rows.forEach(r => {
+            r.power = 0.25 * r.recIdx + 0.25 * r.apIdx + 0.5 * idx(r, 'blend', A.blend);
+            r.roster = V ? 0.5 * idx(r, 'maxAvg', A.maxAvg) + 0.4 * idx(r, 'value', A.value) + 0.1 * idx(r, 'picks', A.picks) : null;
+            r.adjusted = r.roster === null ? null : (2 * r.power + r.roster) / 3;
+        });
+        const shown = list !== 'power' && !V ? 'power' : list;
+        rows.sort((a, b) => b[shown] - a[shown]);
+        const meta = PLISTS.find(p => p[0] === shown), top = rows[0][shown] || 1, f1 = n => (n === null ? '–' : n.toFixed(1));
+        h += '<div class="tabs sub">' + PLISTS.map(p => '<a' + (p[0] === shown ? ' class="on"' : '') + ' href="#rankings/power/' + l.key + '/' + p[0] + '">' + p[1] + '</a>').join('') + '</div>';
+        h += '<p class="lede">' + esc(meta[2]) + '. 100 is an average team in this level. Through week ' + done + ' of the regular season.</p>';
+        if (!V) h += '<div class="note">The trade value chart could not be read just now, so the Roster Score and Adjusted Potential are not shown.</div>';
+        h += '<div class="podium">' + rows.slice(0, 3).map((r, i) => '<div class="pod plain p' + (i + 1) + '"><span class="pr">' + (i + 1) + '</span>' + logo(r.t, true) +
+            '<span class="pn"><a href="#team/' + l.key + '/' + r.t.rosterId + '">' + esc(r.t.name) + '</a></span><b class="ps">' + f1(r[shown]) + '</b><span class="pm">' +
+            record(r.t) + ' &middot; all-play ' + esc(r.ap) + '</span></div>').join('') + '</div>';
+        const th = (k, label) => '<th class="num' + (k === shown ? ' sel' : '') + '">' + label + '</th>';
+        h += '<div class="scroll"><table class="dyn"><thead><tr><th></th><th>Team</th><th>' + esc(meta[1]) + '</th>' + PLISTS.filter(p => p[0] !== shown).map(p => th(p[0], p[1])).join('') +
+            '<th class="num">W-L</th><th class="num opt">All-play</th><th class="num opt">Avg</th><th class="num opt">Best lineup avg</th><th class="num opt">Roster value</th><th class="num opt">Picks</th></tr></thead><tbody>';
+        rows.forEach((r, i) => {
+            h += '<tr><td class="rank">' + (i + 1) + '</td><td>' + teamCell(lv, r.t) + '</td><td class="sc"><b>' + f1(r[shown]) + '</b><span class="bar"><i style="width:' +
+                Math.max(0, Math.min(100, r[shown] / top * 100)).toFixed(1) + '%"></i></span></td>' + PLISTS.filter(p => p[0] !== shown).map(p => '<td class="num">' + f1(r[p[0]]) + '</td>').join('') +
+                '<td class="num">' + record(r.t) + '</td><td class="num opt">' + esc(r.ap) + '</td><td class="num opt">' + pts(mean(D[r.t.rosterId].pts)) + '</td><td class="num opt">' + pts(r.maxAvg) +
+                '</td><td class="num opt">' + (V ? r.value : '–') + '</td><td class="num opt">' + r.picks + '</td></tr>';
+        });
+        h += '</tbody></table></div><details><summary>How these are worked out</summary>' +
+            '<p><b>Power Ranking</b> (results): a quarter record, a quarter all-play record (your score against every team every week), half scoring against the level’s average, ' +
+            'where scoring is 70% season average and 30% the last three weeks.</p>' +
+            '<p><b>Roster Score</b> (potential): half best-lineup points (the most your roster could have scored each week), 40% the trade value of everyone on the roster, ' +
+            '10% draft picks owned for ' + ITC.pickSeasons.join(', ') + ' (6, 4 and 2 for rounds 1, 2 and 3).</p>' +
+            '<p><b>Adjusted Potential</b>: two thirds Power Ranking, one third Roster Score.</p>' +
+            '<p class="small muted">Each part is the team’s figure divided by the level’s average, times 100. Regular-season weeks only. Scores and rosters are from Sleeper' +
+            (V ? '; player values are from the ' + esc(V.label) + ' (superflex for quarterbacks, tight end premium for tight ends; not on the chart is 0)' : '') +
+            '. These are not the Dynasty Rankings, which are the league’s official standings.</p></details>';
+        return h;
     }
 
     // ---------- Parts not built yet ----------
@@ -489,7 +578,7 @@
             else if (page === 'game') out = await game(parts[1], parts[2], parts[3]);
             else if (page === 'week') out = await week(parts[1]);
             else if (page === 'office') out = await office(parts[1], parts[2]);
-            else if (page === 'rankings') out = await rankings();
+            else if (page === 'rankings') out = await rankings(parts[1], parts[2], parts[3]);
             else if (page === 'offseason') out = await Offseason.page(parts[1], parts[2]);
             else if (pages[page]) out = pages[page]();
             else out = notFound();
