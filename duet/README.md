@@ -51,7 +51,7 @@ Tuesday morning, after the Monday night game is final. Weeks 1 to 17. The post c
 2. **Trades** (kind "list", "ai": true, heading "Trades this week"). Only if `tradesThisWeek` has any, in any level.
    One line per trade: who got what, then the value each side received, from `totalValueNow`.
    Say once, in the section's "note": values are today's figures from the FantasyPros dynasty trade value chart
-   (superflex for quarterbacks, tight end premium for tight ends); a player not on the chart counts as 0. Draft picks and waiver budget are not given a value, so say what they were and leave them out of the totals.
+   (superflex for quarterbacks, tight end premium for tight ends); a player not on the chart counts as 0; a draft pick uses the chart's value for the middle of its round, because the slot is not known yet; waiver budget has no value.
    Report the numbers. Do not declare a winner of a trade.
 
 3. **Power Ranking** (kind "table", heading "Power Ranking: Top Level"). Columns: Rank, Team, Power, Record, All-play.

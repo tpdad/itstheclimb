@@ -22,7 +22,10 @@ const ITC_FACTS = (() => {
         RB: ['https://datawrapper.dwcdn.net/noNIP/1/dataset.csv', 'Trade Value'],
         WR: ['https://datawrapper.dwcdn.net/8aLhc/1/dataset.csv', 'Trade Value'],
         TE: ['https://datawrapper.dwcdn.net/dEwpT/1/dataset.csv', 'TEP Value'],
-        // Draft picks are not valued: this league's draft mixes dropped veterans with rookies, so the chart's pick values do not fit it (commissioner, 2026-12-08).
+        // Draft picks in a trade use the chart's superflex value for the middle of the round (commissioner, 2026-12-08), since the slot
+        // is not known until the draft order is set. 2027: 1st is the mean of picks 1.06 and 1.07, 2nd and 3rd are the chart's "Mid" lines.
+        // 2028: 1st is the chart's 1.04-1.06 line, 2nd and 3rd are the mean of its Early and Late lines. 2029 is not on the chart; 2028's figures are used.
+        picks: { 2027: { 1: 57, 2: 39, 3: 28 }, 2028: { 1: 43, 2: 23, 3: 10 }, 2029: { 1: 43, 2: 23, 3: 10 } }
     };
     const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[.'’]/g, '')
         .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '').replace(/[^a-z]/g, '');
@@ -67,6 +70,7 @@ const ITC_FACTS = (() => {
         }
         out.tradeValuesRead = chartOk;
         const P = id => { const p = players[id] || {}; return { name: ((p.first_name || '') + ' ' + (p.last_name || '')).trim() || ('Player ' + id), pos: p.position || '', nfl: p.team || '' }; };
+        const pickValue = (yr, rd) => ((CHART.picks[yr] || {})[rd]) || 0;
         const ordinal = n => ({ 1: '1st', 2: '2nd', 3: '3rd' }[n] || n + 'th');
 
         // ---- NFL byes next week ----
@@ -184,7 +188,7 @@ const ITC_FACTS = (() => {
                     const sides = (x.roster_ids || []).map(rid => {
                         const got = [];
                         Object.keys(x.adds || {}).forEach(pid => { if (x.adds[pid] === rid) { const p = P(pid); got.push({ what: p.name + (p.pos ? ' (' + p.pos + ')' : ''), value: value[pid] || 0 }); } });
-                        (x.draft_picks || []).forEach(dp => { if (dp.owner_id === rid) got.push({ what: dp.season + ' ' + ordinal(dp.round) + '-round pick' + (T[dp.roster_id] && dp.roster_id !== rid ? ' (' + T[dp.roster_id].team + '’s)' : ''), value: 0, notValued: true }); });
+                        (x.draft_picks || []).forEach(dp => { if (dp.owner_id === rid) got.push({ what: dp.season + ' ' + ordinal(dp.round) + '-round pick' + (T[dp.roster_id] && dp.roster_id !== rid ? ' (' + T[dp.roster_id].team + '’s)' : ''), value: pickValue(+dp.season, dp.round), midRoundValue: true }); });
                         (x.waiver_budget || []).forEach(wb => { if (wb.receiver === rid) got.push({ what: '$' + wb.amount + ' of waiver budget', value: 0, notValued: true }); });
                         return { team: T[rid] ? T[rid].team : 'Team ' + rid, received: got, totalValueNow: r2(got.reduce((s, g) => s + g.value, 0)) };
                     });
