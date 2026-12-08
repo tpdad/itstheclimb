@@ -96,7 +96,7 @@
             unread().then(u => {
                 const el = document.getElementById('notice');
                 if (!el || !u) return;
-                el.innerHTML = '<b>New from the Commissioner:</b> <a href="#office">' + esc(u.title) + '</a>';
+                el.innerHTML = '<b>New from the Office of the Commissioner:</b> <a href="#office">' + esc(u.title) + '</a>';
                 el.hidden = false;
             });
             Feed.posts().then(ps => {
@@ -365,11 +365,13 @@
     }
 
     // ---------- This Week: the write-ups from the league database ----------
+    // Every post, weekly write-up or message, is signed by the Clerk on behalf of the Office of the Commissioner (commissioner, 2026-12-08).
+    const SIGNED = '<p class="signed">The League Clerk<br><span class="small muted">Office of the Commissioner</span></p>';
     const INTRO = 'A weekly write-up of what happened across all three levels.';
     const isNum = s => /^[+\-−]?[\d,]*\.?\d+%?$/.test(s);
     function feedSection(s, tag) {
         let h = s.heading ? '<' + (tag || 'h2') + '>' + esc(s.heading) + '</' + (tag || 'h2') + '>' : '';
-        if (s.ai) h += '<p class="tag">Written by AI from the week’s numbers</p>';
+        if (s.ai) h += '<p class="tag">Written by the League Clerk (AI) from the week\u2019s numbers</p>';
         if (s.kind === 'text') h += s.body.split(/\n\s*\n/).map(p => '<p>' + esc(p.trim()) + '</p>').join('');
         if (s.kind === 'list') h += '<ul>' + s.items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>';
         if (s.kind === 'table') {
@@ -398,7 +400,7 @@
         if (posts.length > 1)
             h += '<p><label>Earlier write-ups <select id="post">' + posts.map(x => '<option value="' + esc(x.id) + '"' +
                 (x === p ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('') + '</select></label></p>';
-        h += p.sections.map(s => feedSection(s)).join('');
+        h += p.sections.map(s => feedSection(s)).join('') + SIGNED;
         return { html: h, after: () => {
             const sel = document.getElementById('post');
             if (sel) sel.onchange = () => { location.hash = 'week/' + sel.value; };
@@ -426,11 +428,11 @@
         }
         let ups = [];
         try { ups = await Feed.updates(); } catch (e) { /* folder not open yet, or database down */ }
-        h += '<h2>From the Commissioner</h2>';
+        h += '<h2>From the Office of the Commissioner</h2>';
         if (!ups.length) h += '<p class="muted">No messages yet.</p>';
         ups.forEach(u => {
             h += '<article class="msg"><h3>' + esc(u.title) + '</h3><p class="small muted">' + esc(dayText(u.posted)) + '</p>' +
-                u.sections.map(s => feedSection(s, 'h4')).join('') + '</article>';
+                u.sections.map(s => feedSection(s, 'h4')).join('') + SIGNED + '</article>';
         });
         return { html: h, after: () => {
             if (ups.length) { try { localStorage.setItem('itc:seen', String(ups[0].posted)); } catch (e) { /* ignore */ } }
@@ -443,7 +445,7 @@
         if (!bar) return;
         const items = [];
         const [u, ps] = await Promise.all([unread(), Feed.posts().catch(() => [])]);
-        if (u) items.push(['Commissioner: ' + u.title, '#office']);
+        if (u) items.push(['Office of the Commissioner: ' + u.title, '#office']);
         if (ps.length) items.push(['Write-up: ' + ps[0].title, '#week']);
         try {
             const [st, lvs] = await Promise.all([Sleeper.state(), Promise.all(ITC.levels.map(Sleeper.level))]);

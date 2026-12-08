@@ -8,6 +8,9 @@
 //       { "kind": "table", "heading": "...", "columns": ["Team", "Score"], "rows": [["A", "101.2"]], "note": "..." },
 //       { "kind": "list",  "heading": "...", "items": ["...", "..."] } ] }
 //
+// Since 2026-12-08 the database only accepts a write-up or a message whose JSON has  "office": "Office of the Commissioner"  as its
+// first key and  "signed": "The League Clerk"  as its last, written with no spacing. This file ignores both.
+//
 // A message from the commissioner is the same thing in the "updates" folder, with
 //   "update": true  in place of season and week:  { "v": 1, "update": true, "title": "...", "sections": [...] }
 const Feed = (() => {

@@ -1,4 +1,13 @@
-# It's the Climb: the weekly write-up (instructions for Claude Duet)
+# It's the Climb: the weekly write-up (the form of the post; written and posted by the League Clerk)
+
+**How it is posted since 2026-12-08.** The League Clerk writes and posts the write-up from the league browser. No key phrase is
+involved, so steps 1 and 3 below (and `post.js`) are no longer used. What the database checks instead is the form: the posted
+text must be one line of JSON that opens with `{"office":"Office of the Commissioner",` and closes with
+`"signed":"The League Clerk"}`. Anything else is refused. So the outline of a post is:
+
+    {"office":"Office of the Commissioner","v":1,"season":2026,"week":14,"title":"...","sections":[ ... ],"signed":"The League Clerk"}
+
+The sections are as described below. The site adds the visible signature itself.
 
 You write one post a week for the league site, https://tpdad.github.io/itstheclimb/ . It appears under "This Week".
 The league is a three-level fantasy football league on Sleeper with promotion and relegation: Top Level, Mid League, The Cellar.
