@@ -1,6 +1,7 @@
 // It's the Climb: the commissioner's desk. Posts a message to the league database.
 // A message is accepted only when the key phrase sent with it matches the fingerprint in the
-// database rules. The phrase goes in a locked note that nobody can read; it is never saved here.
+// database rules. The phrase goes in a locked note that nobody can read. To save typing, this browser
+// remembers the phrase once it has worked (commissioner, 2026-12-07: a league site does not need more than that).
 const Desk = (() => {
     'use strict';
     const root = 'projects/' + ITC.feed.project + '/databases/(default)/documents';
@@ -40,6 +41,11 @@ const Desk = (() => {
         const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const say = (t, bad) => { $('status').textContent = t; $('status').style.color = bad ? '#B42318' : ''; };
         let ready = null;
+        const KEEP = 'itc:desk:' + where.who;
+        const kept = () => { try { return localStorage.getItem(KEEP) || ''; } catch (e) { return ''; } };
+        const keep = v => { try { localStorage.setItem(KEEP, v); } catch (e) { /* ignore */ } };
+        const showKept = () => { if (kept()) { $('phrase').placeholder = 'Saved in this browser. Leave empty.'; } };
+        showKept();
         const changed = () => { ready = null; $('post').disabled = true; };
         $('title').oninput = changed; $('body').oninput = changed;
         $('preview').onclick = () => {
@@ -52,20 +58,21 @@ const Desk = (() => {
         };
         $('post').onclick = async () => {
             if (!ready) return;
-            const phrase = $('phrase').value;
-            if (!phrase) { say('Type your key phrase.', true); return; }
+            const typed = $('phrase').value;
+            const phrase = typed || kept();
+            if (!phrase) { say('Type your key phrase, or set one up below.', true); return; }
             $('post').disabled = true; say('Posting…');
             try {
                 const id = 'm' + new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
                 const res = await fetch('https://firestore.googleapis.com/v1/' + root + ':commit', { method: 'POST',
                     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(commitBody(where, id, phrase, ready)) });
-                if (res.ok) { say('Posted. It shows on the site within about five minutes.'); $('phrase').value = ''; ready = null; }
-                else if (res.status === 403) { say('Not accepted. Check the key phrase.', true); $('post').disabled = false; }
+                if (res.ok) { say('Posted. It shows on the site within about five minutes.'); if (typed) keep(typed); $('phrase').value = ''; showKept(); ready = null; }
+                else if (res.status === 403) { say(typed ? 'Not accepted. Check the key phrase.' : 'Not accepted with the phrase saved in this browser. Type the phrase.', true); $('post').disabled = false; }
                 else { say('The database answered ' + res.status + '. Nothing was posted.', true); $('post').disabled = false; }
             } catch (e) { say('Could not reach the database. Nothing was posted.', true); $('post').disabled = false; }
         };
         // One-time setup. Makes a random phrase on this computer and stores only its fingerprint in the
-        // database, where nobody can read it back. The phrase itself is shown once and never sent anywhere.
+        // database, where nobody can read it back. The phrase is shown once; the commissioner's own is also kept in this browser.
         const setup = async (who, box) => {
             const out = $(box);
             out.textContent = 'Working\u2026';
@@ -74,7 +81,10 @@ const Desk = (() => {
                 const res = await fetch('https://firestore.googleapis.com/v1/' + root + '/keys?documentId=' + who, { method: 'POST',
                     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { h: { stringValue: await fingerprint(phrase) } } }) });
                 if (res.ok) {
-                    out.innerHTML = '<b>Save this phrase now. It is shown only this once.</b><br><input type="text" readonly value="' + esc(phrase) +
+                    const mine = who === where.who;
+                    if (mine) { keep(phrase); showKept(); }
+                    out.innerHTML = '<b>' + (mine ? 'Done. This browser will remember it, so you can post without typing it. Keep a copy for other computers; it is shown only this once.'
+                        : 'Save this phrase now. It is shown only this once.') + '</b><br><input type="text" readonly value="' + esc(phrase) +
                         '" onfocus="this.select()" style="margin-top: 6px">';
                 } else if (res.status === 409) out.textContent = 'This one is already set up. If the phrase is lost, ask the Clerk to reset it.';
                 else out.textContent = 'The database is not ready for this yet (it answered ' + res.status + '). Tell the Clerk.';

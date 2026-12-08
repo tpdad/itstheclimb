@@ -47,8 +47,32 @@ const Docs = (() => {
     async function constitution() {
         const d = await load('constitution');
         return '<h2>Constitution, Revision ' + esc(d.revision) + '</h2><p class="muted">' + esc(d.dated) + '</p>' + source(d) +
+            '<p class="csearch"><label for="cq"><b>Search the Constitution</b></label><br><input type="search" id="cq" autocomplete="off" ' +
+            'placeholder="Type a word, such as keeper or relegation" oninput="Docs.find(this.value)"> <span id="cqn" class="small muted" aria-live="polite"></span></p>' +
             '<ul class="toc">' + d.blocks.filter(b => b.k === 'h').map(b => '<li><a href="#office/constitution/' + esc(b.id) + '">' +
             esc(b.x) + '</a></li>').join('') + '</ul><div class="doc">' + d.blocks.map(block).join('') + '</div>';
+    }
+
+    // Search: hides every line of the Constitution that does not contain the words typed, keeping each
+    // matching line under its Article or Amendment heading. Nothing is reworded; clearing the box brings it all back.
+    function find(q) {
+        const doc = document.querySelector('.doc'), toc = document.querySelector('.toc'), note = document.getElementById('cqn');
+        if (!doc || doc.classList.contains('log')) return;
+        q = String(q || '').trim().toLowerCase();
+        const kids = Array.from(doc.children);
+        kids.forEach(el => el.classList.remove('hid', 'hit'));
+        const on = q.length >= 2;
+        if (toc) toc.classList.toggle('hid', on);
+        if (!on) { if (note) note.textContent = ''; return; }
+        let hits = 0, head = null, keep = false;
+        const close = () => { if (head && !keep) head.classList.add('hid'); };
+        kids.forEach(el => {
+            if (el.tagName === 'H3') { close(); head = el; keep = el.textContent.toLowerCase().indexOf(q) >= 0; if (keep) hits++; return; }
+            if (el.textContent.toLowerCase().indexOf(q) >= 0) { hits++; keep = true; el.classList.add('hit'); }
+            else el.classList.add('hid');
+        });
+        close();
+        if (note) note.textContent = hits ? hits + (hits === 1 ? ' place found' : ' places found') : 'Nothing found';
     }
 
     // ----- Change log (a small reader for the log's own plain format) -----
@@ -115,5 +139,5 @@ const Docs = (() => {
         return { names: rows.filter(x => x.score === top).map(x => x.name), score: top, note: sheet[0][0] || '' };
     }
 
-    return { constitution, changelog, records, rankings, load, leader };
+    return { constitution, changelog, records, rankings, load, leader, find };
 })();

@@ -51,7 +51,7 @@ const Sleeper = (() => {
             const s = r.settings || {};
             return {
                 rosterId: r.roster_id,
-                name: (md.team_name || u.display_name || 'Team ' + r.roster_id).trim(),
+                name: (md.team_name || (ITC.teamNames || {})[u.user_id] || (ITC.teamNames || {})[String(u.display_name || '').toLowerCase()] || u.display_name || 'Team ' + r.roster_id).trim(),
                 owner: u.display_name || '',
                 logo: logoUrl(md.avatar, u.avatar),
                 wins: s.wins || 0, losses: s.losses || 0, ties: s.ties || 0,
