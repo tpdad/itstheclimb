@@ -1,13 +1,32 @@
 {
-    "name": "It's the Climb — ITC League",
-    "short_name": "ITC",
-    "description": "19-team fantasy football dynasty league. Three tiers. One summit.",
-    "start_url": ".",
-    "display": "standalone",
-    "background_color": "#0B0E14",
-    "theme_color": "#0B0E14",
-    "icons": [
-        { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-        { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
-    ]
+  "name": "It's the Climb",
+  "short_name": "ITC",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1D0629",
+  "theme_color": "#1D0629",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "./index.html",
+  "description": "Three levels. Win and move up. Lose and move down.",
+  "orientation": "portrait"
 }

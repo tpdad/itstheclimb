@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Commissioner's desk</title>
+<script>(function(){var t,m=/[?&]theme=(dark|light)\b/.exec(location.search);if(m)t=m[1];else{try{t=localStorage.getItem('itc:theme')}catch(e){}}if(t!=='dark'&&t!=='light')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<style>
+label.f { display: block; margin: 12px 0 4px; font-weight: 700; }
+input[type=text], input[type=password], textarea { width: 100%; padding: 8px; }
+textarea { min-height: 220px; }
+button { font: inherit; font-weight: 700; padding: 7px 16px 9px; border: 3px solid var(--dark); background: var(--accent); color: #fff; border-radius: 12px; cursor: pointer; margin: 10px 8px 0 0; box-shadow: var(--puff), 4px 4px 0 var(--dark); }
+button.plain { background: #fff; color: var(--dark); }
+button:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<header class="masthead"><div class="wrap"><a class="wordmark" href="index.html">It's the Climb</a></div></header>
+<main class="wrap">
+<h1>Commissioner's desk</h1>
+<p class="lede">This page is not in the site menu. Nothing can be posted from it without the commissioner's key phrase.</p>
+
+<h2>Post a message to the league</h2>
+<label class="f" for="title">Title</label>
+<input type="text" id="title" maxlength="120">
+<label class="f" for="body">Message</label>
+<textarea id="body"></textarea>
+<p class="small muted">Leave a blank line between paragraphs. Start lines with "- " to make a list. Plain text only.</p>
+<label class="f" for="phrase">Key phrase</label>
+<input type="password" id="phrase" autocomplete="current-password">
+<div><button class="plain" id="preview">Preview</button><button id="post" disabled>Post to the league</button></div>
+<p id="status" class="small"></p>
+<div id="shown"></div>
+
+<h2>One-time setup</h2>
+<p>A key phrase is a password for posting. Each button below makes one on this computer and shows it to you once. Save it somewhere safe, such as your password manager. Nobody else, including the Clerk, ever sees it.</p>
+<div><button class="plain" id="setup-me">Set up my key phrase</button></div>
+<p id="out-me" class="small"></p>
+<p>Duet needs its own phrase to post the weekly write-up. Make it here and paste it into Duet's setup yourself.</p>
+<div><button class="plain" id="setup-duet">Set up Duet's key phrase</button></div>
+<p id="out-duet" class="small"></p>
+</main>
+<script src="js/config.js"></script>
+<script src="js/desk.js"></script>
+</body>
+</html>

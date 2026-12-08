@@ -1,276 +1,54 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>It's the Climb | ITC League — DB4 Sports Official Portal</title>
-    <meta name="description" content="It's the Climb — 19-team fantasy football dynasty league. Three tiers. One summit.">
-    <link rel="icon" type="image/png" href="icons/favicon-64.png">
-    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-    <link rel="manifest" href="site.webmanifest">
-    <meta name="theme-color" content="#0B0E14">
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="It's the Climb">
-    <meta property="og:title" content="It's the Climb | ITC League">
-    <meta property="og:description" content="19-team fantasy football dynasty league. Three tiers. One summit. Live standings, dynasty rankings, trade lab & more.">
-    <meta property="og:url" content="https://tpdad.github.io/itstheclimb/">
-    <meta property="og:image" content="https://tpdad.github.io/itstheclimb/og.png">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="It's the Climb | ITC League">
-    <meta name="twitter:description" content="19-team fantasy football dynasty league. Three tiers. One summit.">
-    <meta name="twitter:image" content="https://tpdad.github.io/itstheclimb/og.png">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,500;0,700;0,900;1,900&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
-
-        :root {
-            --summit: #E8C547;
-            --ridge: #AEB8C4;
-            --basecamp: #C97B4A;
-            --bg: #0B0E14;
-            --panel: #12161F;
-            --line: rgba(255,255,255,0.07);
-        }
-
-        html { scroll-behavior: smooth; }
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: var(--bg);
-            color: #DCE2EA;
-            overflow-x: hidden;
-        }
-        body.modal-open { overflow: hidden; }
-
-        /* topographic contour backdrop */
-        body::before {
-            content: '';
-            position: fixed; inset: 0; z-index: -2;
-            background:
-                radial-gradient(ellipse 80% 50% at 70% -10%, rgba(232,197,71,0.06), transparent 60%),
-                radial-gradient(ellipse 60% 40% at 10% 110%, rgba(201,123,74,0.05), transparent 60%),
-                var(--bg);
-        }
-        body::after {
-            content: '';
-            position: fixed; inset: 0; z-index: -1; opacity: 0.05; pointer-events: none;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%23E8C547' stroke-width='1'%3E%3Cpath d='M150 50 Q300 100 450 50'/%3E%3Cpath d='M100 150 Q300 200 500 150'/%3E%3Cpath d='M50 300 Q300 350 550 300'/%3E%3Cpath d='M100 450 Q300 500 500 450'/%3E%3C/g%3E%3C/svg%3E");
-            background-size: 600px;
-        }
-
-        .display { font-family: 'Archivo', sans-serif; font-weight: 900; font-style: italic; letter-spacing: -0.02em; }
-        .mono { font-family: 'JetBrains Mono', monospace; }
-
-        .grad-gold {
-            background: linear-gradient(100deg, #F5DC7E 0%, var(--summit) 45%, #B8860B 100%);
-            -webkit-background-clip: text; background-clip: text; color: transparent;
-        }
-
-        .panel {
-            background: linear-gradient(170deg, rgba(255,255,255,0.025), rgba(255,255,255,0.005));
-            background-color: var(--panel);
-            border: 1px solid var(--line);
-        }
-        .panel-gold {
-            background: linear-gradient(150deg, rgba(232,197,71,0.10) 0%, var(--panel) 55%);
-            border: 1px solid rgba(232,197,71,0.3);
-            box-shadow: 0 0 35px rgba(232,197,71,0.07);
-        }
-
-        /* nav */
-        .glass { background: rgba(11,14,20,0.82); backdrop-filter: blur(14px); }
-        [data-nav] {
-            font-family: 'Archivo', sans-serif; font-weight: 700;
-            font-size: 11px; letter-spacing: 0.11em; text-transform: uppercase;
-            color: #8B94A3; padding: 8px 2px; position: relative;
-            transition: color 0.2s; white-space: nowrap;
-        }
-        [data-nav]:hover { color: #fff; }
-        [data-nav].nav-active { color: #fff; }
-        [data-nav].nav-active::after {
-            content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
-            background: linear-gradient(90deg, var(--summit), transparent);
-        }
-
-        /* mobile bottom nav */
-        #mobile-nav { display: none; }
-        @media (max-width: 768px) {
-            #desktop-nav { display: none; }
-            #mobile-nav {
-                display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 60;
-                border-top: 1px solid var(--line);
-            }
-            #mobile-nav [data-nav] { flex: 1; text-align: center; padding: 10px 0 max(10px, env(safe-area-inset-bottom)); font-size: 8px; letter-spacing: 0.08em; }
-            #mobile-nav [data-nav] i { display: block; font-size: 15px; margin-bottom: 3px; }
-            #mobile-nav [data-nav].nav-active { color: var(--summit); }
-            #mobile-nav [data-nav].nav-active::after { display: none; }
-            body { padding-bottom: 72px; }
-        }
-
-        /* pills */
-        .pill {
-            font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em;
-            padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line);
-            color: #98A2B3; background: rgba(255,255,255,0.02); transition: all 0.2s; cursor: pointer;
-            display: inline-flex; align-items: center; gap: 4px;
-        }
-        .pill:hover { border-color: rgba(255,255,255,0.25); color: #fff; }
-        .pill-active { border-color: var(--summit); color: var(--summit); background: rgba(232,197,71,0.08); }
-
-        .input-dark {
-            background: rgba(255,255,255,0.04); border: 1px solid var(--line); border-radius: 10px;
-            padding: 9px 13px; font-size: 13px; color: #E5EAF0; outline: none;
-            font-family: 'JetBrains Mono', monospace;
-        }
-        .input-dark:focus { border-color: rgba(232,197,71,0.5); }
-        select.input-dark option { background: #12161F; }
-
-        .badge {
-            width: 22px; height: 22px; border-radius: 50%; font-size: 10px;
-            display: inline-flex; align-items: center; justify-content: center;
-            border: 1px solid var(--line); cursor: help; transition: transform 0.15s;
-        }
-        .badge:hover { transform: translateY(-2px); }
-        .releg-pulse { animation: relegPulse 2s infinite; }
-        @keyframes relegPulse { 0%,100% { opacity: 0.75; } 50% { opacity: 1; box-shadow: 0 0 10px rgba(239,68,68,0.45); } }
-
-        .stat-label { display:block; font-family:'JetBrains Mono',monospace; font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.18em; color: #67707E; }
-        .stat-num { font-family: 'Archivo', sans-serif; font-weight: 900; font-style: italic; font-size: 17px; }
-
-        .tx-tag {
-            font-family:'JetBrains Mono',monospace; font-size: 8.5px; letter-spacing: 0.12em;
-            padding: 2.5px 7px; border-radius: 5px; display: inline-flex; align-items: center;
-        }
-
-        .immunity-tag {
-            font-family:'JetBrains Mono',monospace; font-size: 9px; font-weight: 700; text-transform: uppercase;
-            color: #34D399; background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.25);
-            padding: 3px 8px; border-radius: 6px; animation: immPulse 2.5s infinite; cursor: help;
-        }
-        @keyframes immPulse { 0%,100% { opacity: 0.85; } 50% { opacity: 1; } }
-
-        .champ-banner {
-            background: linear-gradient(160deg, #06301C 0%, #0B5230 100%);
-            border-left: 10px solid var(--summit);
-            position: relative; overflow: hidden;
-            box-shadow: 0 12px 30px rgba(0,0,0,0.5);
-        }
-        .champ-banner::after {
-            content: 'CHAMPION'; position: absolute; right: -8px; bottom: -8px;
-            font-family: 'Archivo'; font-weight: 900; font-style: italic; font-size: 52px;
-            opacity: 0.07; transform: rotate(-8deg);
-        }
-
-        .timeline-seg::before {
-            content: ''; position: absolute; left: 6px; top: 18px; bottom: 0; width: 1.5px;
-            background: linear-gradient(to bottom, var(--summit), rgba(232,197,71,0.15));
-        }
-
-        .const-body { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; }
-        .const-body.open { max-height: 2200px; }
-
-        /* scroll rope + back to top */
-        #scroll-rope {
-            position: fixed; left: 0; top: 0; width: 2.5px; height: 0%; z-index: 90;
-            background: linear-gradient(to bottom, var(--summit), var(--basecamp));
-            transition: height 0.1s linear;
-        }
-        #back-to-top {
-            position: fixed; bottom: 88px; right: 18px; z-index: 70;
-            width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
-            background: linear-gradient(135deg, var(--summit), #B8860B);
-            display: flex; align-items: center; justify-content: center;
-            opacity: 0; visibility: hidden; transition: all 0.3s;
-            box-shadow: 0 6px 18px rgba(232,197,71,0.3);
-        }
-        @media (min-width: 769px) { #back-to-top { bottom: 24px; right: 24px; } }
-        #back-to-top.show { opacity: 1; visibility: visible; }
-        #back-to-top:hover { transform: translateY(-3px); }
-        #back-to-top i { color: #0B0E14; font-size: 17px; }
-
-        .modal-overlay {
-            position: fixed; inset: 0; z-index: 100;
-            background: rgba(4,6,10,0.88); backdrop-filter: blur(10px);
-            display: flex; align-items: center; justify-content: center; padding: 1rem;
-        }
-        .modal-overlay.hidden { display: none; }
-
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #2A313D; border-radius: 8px; }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>It's the Climb</title>
+<meta name="description" content="It's the Climb: a three-level fantasy football league with promotion and relegation.">
+<meta name="theme-color" content="#1D0629">
+<meta property="og:title" content="It's the Climb">
+<meta property="og:description" content="Three levels. Win and move up. Lose and move down.">
+<meta property="og:image" content="https://tpdad.github.io/itstheclimb/og.png">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ITC">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="site.webmanifest">
+<script>(function(){var t,m=/[?&]theme=(dark|light)\b/.exec(location.search);if(m)t=m[1];else{try{t=localStorage.getItem('itc:theme')}catch(e){}}if(t!=='dark'&&t!=='light')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&display=swap">
+<link rel="stylesheet" href="css/site.css">
 </head>
-<body class="min-h-screen">
-
-    <div id="scroll-rope"></div>
-    <div id="back-to-top" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fa-solid fa-chevron-up"></i></div>
-
-    <!-- ─── HEADER ─────────────────────────────────────────────────────── -->
-    <nav class="glass sticky top-0 z-50 border-b border-white/5">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <!-- mark -->
-            <button onclick="go('hq')" class="flex items-center gap-3 flex-shrink-0 text-left">
-                <span class="display text-[32px] leading-none" style="color:#E8C547;text-shadow:2px 2px 0 #0B0E14,3.5px 3.5px 0 #C97B4A">ITC</span>
-                <div class="hidden sm:block border-l border-white/10 pl-3">
-                    <h1 class="display text-sm uppercase leading-none text-white">It's the Climb</h1>
-                    <p class="mono text-[7.5px] uppercase tracking-[0.3em] text-slate-600 mt-1">League · DB4 Sports · Est. 2023</p>
-                </div>
-            </button>
-
-            <!-- desktop nav -->
-            <div id="desktop-nav" class="flex items-center flex-wrap gap-x-4 lg:gap-x-6 gap-y-0">
-                <button data-nav="hq" onclick="go('hq')">HQ</button>
-                <button data-nav="leagues" onclick="go('leagues')">Leagues</button>
-                <button data-nav="recap" onclick="go('recap')">Recap</button>
-                <button data-nav="dynasty" onclick="go('dynasty')">Dynasty</button>
-                <button data-nav="wire" onclick="go('wire')">The Wire</button>
-                <button data-nav="analytics" onclick="go('analytics')">Analytics</button>
-                <button data-nav="lab" onclick="go('lab')">Trade Lab</button>
-                <button data-nav="arcade" onclick="go('arcade')">Arcade</button>
-                <button data-nav="legacy" onclick="go('legacy')">Legacy</button>
-            </div>
-        </div>
-    </nav>
-
-    <!-- mobile bottom nav -->
-    <div id="mobile-nav" class="glass">
-        <button data-nav="hq" onclick="go('hq')"><i class="fa-solid fa-mountain"></i>HQ</button>
-        <button data-nav="leagues" onclick="go('leagues')"><i class="fa-solid fa-layer-group"></i>Leagues</button>
-        <button data-nav="recap" onclick="go('recap')"><i class="fa-solid fa-newspaper"></i>Recap</button>
-        <button data-nav="dynasty" onclick="go('dynasty')"><i class="fa-solid fa-crown"></i>Dynasty</button>
-        <button data-nav="wire" onclick="go('wire')"><i class="fa-solid fa-tower-broadcast"></i>Wire</button>
-        <button data-nav="analytics" onclick="go('analytics')"><i class="fa-solid fa-chart-line"></i>Stats</button>
-        <button data-nav="lab" onclick="go('lab')"><i class="fa-solid fa-flask"></i>Lab</button>
-        <button data-nav="arcade" onclick="go('arcade')"><i class="fa-solid fa-gamepad"></i>Arcade</button>
-        <button data-nav="legacy" onclick="go('legacy')"><i class="fa-solid fa-book"></i>Legacy</button>
+<body>
+<header class="masthead">
+    <div class="wrap">
+        <a class="wordmark" href="#home"><img src="icons/badge.png" alt="" width="73" height="46">It's the Climb</a>
+        <nav id="nav" aria-label="Main">
+            <a href="#home" data-nav="home">Home</a>
+            <a href="#levels" data-nav="levels">Levels</a>
+            <a href="#week" data-nav="week"><span class="full">This Week</span><span class="short">Week</span></a>
+            <a href="#rankings" data-nav="rankings"><span class="full">Rankings</span><span class="short">Ranks</span></a>
+            <a href="#office" data-nav="office"><span class="full">League Office</span><span class="short">Office</span></a>
+            <a href="#offseason" data-nav="offseason"><span class="full">Offseason</span><span class="short">Offseason</span></a>
+        </nav>
+        <button id="theme" type="button" class="themebtn" aria-label="Switch between light and dark">Dark</button>
     </div>
-
-    <!-- ─── MAIN ─────────────────────────────────────────────────────────────────── -->
-    <main id="view" class="max-w-7xl mx-auto px-4 py-8 sm:py-10"></main>
-
-    <footer class="max-w-7xl mx-auto px-4 pb-10 pt-4">
-        <div class="border-t border-white/5 pt-5 flex flex-col sm:flex-row justify-between gap-2">
-            <p class="mono text-[9px] uppercase tracking-[0.25em] text-slate-700">It's the Climb · 1st Dynasty · 2023–Present</p>
-            <p class="mono text-[9px] uppercase tracking-[0.25em] text-slate-700">Live data: Sleeper API · FantasyCalc</p>
-        </div>
-    </footer>
-
-    <!-- ─── TEAM MODAL ─────────────────────────────────────────────────── -->
-    <div id="modal" class="modal-overlay hidden">
-        <div class="panel w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl relative">
-            <button onclick="closeModal()" class="absolute top-4 right-4 text-slate-500 hover:text-white transition-colors z-10 w-9 h-9 rounded-full bg-white/5 flex items-center justify-center">
-                <i class="fa-solid fa-xmark text-lg"></i>
-            </button>
-            <div id="modal-body" class="p-5 sm:p-8"></div>
-        </div>
-    </div>
-
-    <script src="js/constants.js?v=6"></script>
-    <script src="js/api.js?v=6"></script>
-    <script src="js/dscore.js?v=6"></script>
-    <script src="js/recap.js?v=6"></script>
-    <script src="js/app.js?v=6"></script>
+</header>
+<div id="ticker" class="ticker" hidden></div>
+<main id="main" class="wrap" aria-live="polite"></main>
+<footer class="wrap foot">
+    <p>Standings, scores, rosters and picks are read live from Sleeper each time you open a page. <span id="loaded"></span></p>
+</footer>
+<script src="js/config.js"></script>
+<script src="js/eggs.js"></script>
+<script src="js/sleeper.js"></script>
+<script src="js/feed.js"></script>
+<script src="js/docs.js"></script>
+<script src="js/offseason.js"></script>
+<script src="js/app.js"></script>
+<script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});</script>
 </body>
 </html>
