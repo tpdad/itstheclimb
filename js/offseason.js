@@ -76,7 +76,7 @@ const Offseason = (() => {
         h += '<h2>Points each team must drop</h2><div class="owed">' + d.owed.map(o => '<div class="ow"><b>' + o[1] + '</b><span>' + esc(o[0]) + '</span></div>').join('') + '</div>';
         h += '<h2>Order of events</h2><div class="stepsg">' + d.order.map((o, i) => '<div class="stepc"><span class="sn">' + (i + 1) + '</span><span>' + esc(o[2]) + '</span></div>').join('') + '</div>';
         h += '<p>The full rules: ' + con(d, d.a4, 'Amendment IV') + ' and ' + con(d, d.a5, 'Amendment V') + ' of the Constitution.</p>';
-        h += '<h2>Still to come</h2><ul class="soon"><li>Pick points and buybacks</li><li>Set your drops</li><li>Dispersal pool</li><li>Draft room</li></ul>' + credit(d);
+        h += '<h2>Still to come</h2><ul class="soon"><li>Drop points for returned picks, and buybacks</li><li>Set your drops</li><li>Dispersal pool</li><li>Draft room</li></ul>' + credit(d);
         return h;
     }
 
