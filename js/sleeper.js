@@ -114,5 +114,57 @@ const Sleeper = (() => {
         return playersPromise;
     }
 
-    return { state, league, users, rosters, matchups, transactions, tradedPicks, level, players };
+    // ---------- Projections ----------
+    // Sleeper's own weekly player projections and the NFL schedule. These are the feeds its app uses; they are not in the
+    // published API (tested 2026-12-09). Kept in memory only (the projections are large) and asked for at most every ten minutes.
+    const loose = {};
+    function getLoose(url, ttl) {
+        const now = Date.now(), hit = loose[url];
+        if (hit && now - hit.t < ttl) return hit.p;
+        const p = fetch(url).then(r => { if (!r.ok) throw new Error('Sleeper answered ' + r.status); return r.json(); });
+        loose[url] = { t: now, p };
+        p.catch(() => { delete loose[url]; });
+        return p;
+    }
+    const projections = (season, wk) => getLoose(BASE + '/projections/nfl/regular/' + season + '/' + wk, 10 * MIN);
+    const schedule = season => getLoose('https://api.sleeper.app/schedule/nfl/regular/' + season, 2 * MIN);
+
+    // For one level and week, gives a function that turns a matchup row into a projected final score.
+    // Each starter counts as: his real points once his NFL game is over; his projection before it starts; and during the
+    // game, whichever is higher of the two (Sleeper's feeds give no game clock, so this is rough while a game is on).
+    // Projections are scored with the level's own scoring settings. "left" is how many starters are still to finish.
+    async function projector(lv, wk) {
+        const season = lv.league.season;
+        const [pj, sched, pl] = await Promise.all([projections(season, wk), schedule(season).catch(() => []), players()]);
+        const sc = lv.league.scoring_settings || {};
+        const status = {};
+        (sched || []).forEach(g => { if (g.week === wk) { status[g.home] = g.status; status[g.away] = g.status; } });
+        const cache = {};
+        const one = id => {
+            if (id in cache) return cache[id];
+            const s = pj && pj[id];
+            let t = 0;
+            if (s) Object.keys(s).forEach(k => { if (typeof sc[k] === 'number' && typeof s[k] === 'number') t += sc[k] * s[k]; });
+            return (cache[id] = t);
+        };
+        return m => {
+            const st = m.starters || [], sp = m.starters_points || [], pp = m.players_points || {};
+            const out = { total: 0, left: 0, by: {} };
+            st.forEach((id, i) => {
+                if (!id || id === '0') return;
+                const state = status[(pl[id] || [])[2]];
+                const act = typeof sp[i] === 'number' ? sp[i] : (pp[id] || 0);
+                const p = one(id);
+                let v, open = false;
+                if (state === undefined || /complete|final|closed/i.test(state)) v = act;          // game over, or no game this week
+                else if (state === 'pre_game') { v = p; open = true; }
+                else { v = Math.max(act, p); open = true; }
+                out.total += v;
+                if (open) { out.left++; out.by[id] = v; }
+            });
+            return out;
+        };
+    }
+
+    return { state, league, users, rosters, matchups, transactions, tradedPicks, level, players, projections, schedule, projector };
 })();

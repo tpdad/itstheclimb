@@ -159,7 +159,7 @@
                 g.forEach(m => {
                     const t = lv.byRoster[m.roster_id] || { name: 'Team ' + m.roster_id, rosterId: m.roster_id, logo: '' };
                     h += '<div class="side' + (!tied && (m.points || 0) === hi ? ' lead' : '') + '">' + teamCell(lv, t) +
-                        '<span class="pts">' + (ahead ? '' : pts(m.points)) + '</span></div>';
+                        '<span class="pts">' + (ahead ? '' : scoreBit(m.points) + projBit(wi, l.key, wk, m.roster_id)) + '</span></div>';
                 });
                 h += '<a class="more" href="#game/' + l.key + '/' + wk + '/' + g[0].matchup_id + '">Lineups</a></div>';
             });
@@ -321,6 +321,36 @@
         } };
     }
 
+    // ---------- Projections beside the scores ----------
+    // The score is drawn straight away; the projection is filled in after, so a slow projections feed never holds up a page.
+    // Only for the week being played. While a team has not scored, its 0.00 gives way to the projection.
+    const PROJ_NOTE = 'Projections are Sleeper\u2019s, scored with this level\u2019s settings: real points for finished players plus the projection for those still to play. Rough while a game is on.';
+    const scoreBit = v => '<span class="sc' + (v > 0 ? '' : ' zero') + '">' + pts(v) + '</span>';
+    const projBit = (wi, key, wk, rosterId, playerId) => (wi.phase === 'regular' || wi.phase === 'playoffs') && wk === wi.week
+        ? '<small class="proj" data-proj="' + esc([key, wk, rosterId, playerId || ''].join(':')) + '"></small>' : '';
+    async function fillProj() {
+        const els = Array.from(document.querySelectorAll('[data-proj]'));
+        const groups = {};
+        els.forEach(e => { const a = e.getAttribute('data-proj').split(':'); (groups[a[0] + ':' + a[1]] = groups[a[0] + ':' + a[1]] || []).push([e, a]); });
+        for (const k of Object.keys(groups)) {
+            try {
+                const l = cfg(k.split(':')[0]), wk = parseInt(k.split(':')[1], 10);
+                const lv = await Sleeper.level(l);
+                const [rows, pr] = await Promise.all([Sleeper.matchups(l.id, wk), Sleeper.projector(lv, wk)]);
+                const by = {};
+                (rows || []).forEach(m => { by[m.roster_id] = pr(m); });
+                groups[k].forEach(([e, a]) => {
+                    const p = by[a[2]];
+                    if (!p || !document.body.contains(e)) return;
+                    const v = a[3] ? p.by[a[3]] : (p.left > 0 ? p.total : undefined);
+                    if (v === undefined) return;
+                    e.textContent = 'proj ' + pts(v);
+                    if (e.parentNode) e.parentNode.classList.add('has-proj');
+                });
+            } catch (err) { /* no projections: the scores stand on their own */ }
+        }
+    }
+
     // ---------- Game: both lineups side by side ----------
     async function game(key, weekArg, idArg) {
         const l = cfg(key), wk = parseInt(weekArg, 10), mid = parseInt(idArg, 10);
@@ -337,12 +367,12 @@
         const score = (m, id, i) => {
             if (ahead || !id || id === '0') return '';
             const v = m.starters_points && i != null && m.starters_points[i] != null ? m.starters_points[i] : (m.players_points || {})[id];
-            return v == null ? '' : pts(v);
+            return v == null ? '' : scoreBit(v);
         };
         const lead = i => !ahead && (g[i].points || 0) > (g[1 - i].points || 0);
         let h = '<p class="small"><a href="#levels/' + l.key + '/' + wk + '">&larr; ' + esc(lv.name) + ', week ' + wk + '</a></p><div class="versus">' +
             g.map((m, i) => '<div class="vs' + (lead(i) ? ' lead' : '') + '">' + logo(T[i], true) + '<a href="#team/' + l.key + '/' + T[i].rosterId + '">' +
-                esc(T[i].name) + '</a><span class="total">' + (ahead ? '' : pts(m.points)) + '</span></div>').join('') + '</div>';
+                esc(T[i].name) + '</a><span class="total">' + (ahead ? '' : scoreBit(m.points) + projBit(wi, l.key, wk, m.roster_id)) + '</span></div>').join('') + '</div>';
         const total = (g[0].points || 0) + (g[1].points || 0);
         if (!ahead && total > 0)
             h += '<div class="share" role="img" aria-label="Share of the points scored">' + g.map((m, i) => '<span class="seg' + (lead(i) ? ' on' : '') +
@@ -351,8 +381,8 @@
         const S = g.map(m => m.starters || []);
         h += '<h2>Starters</h2><div class="scroll"><table class="lineup"><tbody>';
         for (let i = 0; i < Math.max(S[0].length, S[1].length); i++)
-            h += '<tr><td class="pl">' + who(S[0][i]) + '</td><td class="num">' + score(g[0], S[0][i], i) + '</td><td class="slot">' + esc(slotName(slots[i])) +
-                '</td><td class="num">' + score(g[1], S[1][i], i) + '</td><td class="pl">' + who(S[1][i]) + '</td></tr>';
+            h += '<tr><td class="pl">' + who(S[0][i]) + '</td><td class="num">' + score(g[0], S[0][i], i) + projBit(wi, l.key, wk, g[0].roster_id, S[0][i]) + '</td><td class="slot">' + esc(slotName(slots[i])) +
+                '</td><td class="num">' + score(g[1], S[1][i], i) + projBit(wi, l.key, wk, g[1].roster_id, S[1][i]) + '</td><td class="pl">' + who(S[1][i]) + '</td></tr>';
         h += '</tbody></table></div>';
         g.forEach((m, i) => {
             const bench = (m.players || []).filter(id => S[i].indexOf(id) < 0)
@@ -360,7 +390,7 @@
             h += '<details><summary>' + esc(T[i].name) + ' bench</summary><div class="scroll"><table><tbody>' + bench.map(id =>
                 '<tr><td class="pl">' + who(id) + '</td><td class="num">' + score(m, id, null) + '</td></tr>').join('') + '</tbody></table></div></details>';
         });
-        h += '<p class="small muted">' + (ahead ? 'Not played yet. Lineups as they are set right now.' : 'Scores as Sleeper has them right now.') + '</p>';
+        h += '<p class="small muted">' + (ahead ? 'Not played yet. Lineups as they are set right now.' : 'Scores as Sleeper has them right now.') + (wk === wi.week ? ' ' + PROJ_NOTE : '') + '</p>';
         return h;
     }
 
@@ -452,8 +482,11 @@
             const wi = weekInfo(st, lvs[0].league);
             if (wi.phase === 'regular' || wi.phase === 'playoffs') {
                 const weeks = await Promise.all(lvs.map(lv => Sleeper.matchups(lv.id, wi.week)));
+                const prs = await Promise.all(lvs.map(lv => Sleeper.projector(lv, wi.week).catch(() => null)));
                 lvs.forEach((lv, i) => pairUp(weeks[i]).forEach(g => {
-                    const side = m => ((lv.byRoster[m.roster_id] || {}).name || 'Team ' + m.roster_id) + ' ' + pts(m.points);
+                    // Before a team has scored, the ticker shows its projection in place of 0.00.
+                    const num = m => { const p = !(m.points > 0) && prs[i] ? prs[i](m) : null; return p && p.left > 0 ? 'proj ' + pts(p.total) : pts(m.points); };
+                    const side = m => ((lv.byRoster[m.roster_id] || {}).name || 'Team ' + m.roster_id) + ' ' + num(m);
                     items.push([lv.name + ', week ' + wi.week + ': ' + side(g[0]) + ', ' + side(g[1]), '#game/' + lv.key + '/' + wi.week + '/' + g[0].matchup_id, lv.key]);
                 }));
             }
@@ -587,6 +620,7 @@
             if (mine !== turn) return;
             const paint = () => {
                 main.innerHTML = typeof out === 'string' ? out : out.html;
+                fillProj();
                 window.scrollTo(0, 0);
                 if (out && out.after) out.after();
             };
