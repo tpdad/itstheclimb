@@ -503,7 +503,100 @@
         (on === 'power' ? ' class="on"' : '') + ' href="#rankings/power">Power Rankings</a></div>';
     async function rankings(sub, lvl, list) {
         if (sub === 'power') return power(lvl, list);
-        return '<h1>Rankings</h1>' + RTABS('dynasty') + await Docs.rankings();
+        return '<h1>Rankings</h1>' + RTABS('dynasty') + await Docs.rankings(await inSeason().catch(() => ''));
+    }
+
+    // ---------- Dynasty Rankings: the in-season number ----------
+    // The official score is the workbook's, set at the start of the season. This shows the same calculation with this
+    // season's Top Level results added as they are locked in (commissioner, 2026-12-09). Same divisor as the official score.
+    // Added here: wins and losses, Make Playoffs, Division Win or bye, and once the regular season is over the two points
+    // titles and Bottom 4 (seeds 9 to 12). Points values are read from the workbook's Scoring sheet, not typed here.
+    // Everything decided in the playoffs is added by the Clerk at season end, on the commissioner's approval.
+    async function inSeason() {
+        const d = await Docs.load('rankings');
+        const sheet = d.sheets.Rankings, head = sheet[1] || [];
+        const col = name => head.findIndex(c => String(c).toLowerCase().indexOf(name) === 0);
+        const C = { score: col('dynasty ranking score'), pct: col('win %'), W: col('wins'), L: col('losses'), n: col('seasons in top level'), on: col('1 in top level') };
+        if (Object.keys(C).some(k => C[k] < 0)) return '';
+        const val = label => { const r = (d.sheets.Scoring || []).find(x => String(x[0]).toLowerCase().indexOf(label) === 0); return r ? parseFloat(r[1]) : NaN; };
+        const V = { playoffs: val('make playoffs'), division: val('division win'), first: val('point leader'), second: val('second in points'), bottom: val('bottom 4') };
+        if (Object.keys(V).some(k => isNaN(V[k]))) return '';
+        const [st, lv] = await Promise.all([Sleeper.state(), Sleeper.level(ITC.levels[0])]);
+        const season = String(lv.league.season);
+        // Only while the workbook still holds this season's starting numbers. Once the Clerk enters the final ones, this goes away.
+        if (String(st.season) !== season || String(sheet[0][0] || '').indexOf('Start of ' + season) < 0) return '';
+        const wi = weekInfo(st, lv.league);
+        if (wi.phase === 'pre') return '';
+        const lastReg = wi.playoffStart - 1, N = (lv.league.settings && lv.league.settings.playoff_teams) || 6;
+        const final = wi.phase === 'done' || wi.week > lastReg;
+        const T = lv.teams.map(t => ({ t, max: t.wins + (final ? 0 : Math.max(0, lastReg - (t.wins + t.losses + t.ties))) }));
+        const flags = {};
+        T.forEach(x => { flags[x.t.rosterId] = {}; });
+        const divs = Array.from(new Set(T.map(x => x.t.division))).filter(Boolean);
+        const byRecord = (a, b) => b.t.wins - a.t.wins || b.t.pf - a.t.pf;
+        if (final) {
+            // Seeded the way Sleeper does it (division winners, record, points), with the top-scorer fail-safe, as in the weekly write-up.
+            const winners = divs.map(dv => T.filter(x => x.t.division === dv).sort(byRecord)[0]).sort(byRecord);
+            let seeded = winners.concat(T.filter(x => winners.indexOf(x) < 0).sort(byRecord));
+            const byPts = T.slice().sort((a, b) => b.t.pf - a.t.pf);
+            if (seeded.indexOf(byPts[0]) >= N) { seeded = seeded.filter(x => x !== byPts[0]); seeded.splice(N - 1, 0, byPts[0]); }
+            seeded.slice(0, N).forEach(x => { flags[x.t.rosterId].playoffs = true; });
+            winners.forEach(x => { flags[x.t.rosterId].division = true; });
+            const out = seeded.slice(N), s8 = out.slice(1).sort((a, b) => b.t.pf - a.t.pf)[0];
+            out.forEach((x, i) => { if (i > 0 && x !== s8) flags[x.t.rosterId].bottom = true; });
+            if (byPts[0]) flags[byPts[0].t.rosterId].first = true;
+            if (byPts[1]) flags[byPts[1].t.rosterId].second = true;
+        } else {
+            // Before the regular season ends, only what can no longer change on wins alone. A tie on wins is settled by points, so it is not locked.
+            const leader = T.slice().sort((a, b) => b.t.pf - a.t.pf)[0];
+            T.forEach(me => {
+                const f = flags[me.t.rosterId];
+                f.division = !!me.t.division && T.every(x => x === me || x.t.division !== me.t.division || x.max < me.t.wins);
+                const ahead = T.filter(x => x !== me && x.max >= me.t.wins);
+                let taken = ahead.length;
+                divs.forEach(dv => { if (dv !== me.t.division && !ahead.some(x => x.t.division === dv)) taken++; });   // that division's winner still takes a place
+                if (leader !== me && ahead.indexOf(leader) < 0) taken++;                                              // the top scorer could still take the last place
+                f.playoffs = f.division || taken <= N - 1;
+            });
+        }
+        const key = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+        const rows = [];
+        sheet.slice(2).forEach(r => {
+            const score = parseFloat(r[C.score]);
+            if (!r[0] || isNaN(score) || String(r[C.on]) !== '1') return;
+            const k = key(r[0]);
+            const x = T.find(y => key(y.t.name) === k) || T.find(y => key(y.t.name).indexOf(k) >= 0 || k.indexOf(key(y.t.name)) >= 0);
+            if (!x) return;
+            const f = flags[x.t.rosterId], t = x.t;
+            const W = (parseFloat(r[C.W]) || 0) + t.wins, L = (parseFloat(r[C.L]) || 0) + t.losses;
+            const pctNew = W + L ? Math.round(100 * W / (W + L)) : 0, pctOld = parseFloat(r[C.pct]) || 0;
+            const add = (f.playoffs ? V.playoffs : 0) + (f.division ? V.division : 0) + (f.first ? V.first : 0) + (f.second ? V.second : 0) + (f.bottom ? V.bottom : 0);
+            const div = Math.max(parseFloat(r[C.n]) || 0, 3);
+            const bits = [t.wins + '-' + t.losses + (t.ties ? '-' + t.ties : '')];
+            const plus = v => (v > 0 ? '+' : '−') + Math.abs(v);
+            if (f.playoffs) bits.push('Playoffs ' + plus(V.playoffs));
+            if (f.division) bits.push('Division or bye ' + plus(V.division));
+            if (f.first) bits.push('Point leader ' + plus(V.first));
+            if (f.second) bits.push('Second in points ' + plus(V.second));
+            if (f.bottom) bits.push('Bottom 4 ' + plus(V.bottom));
+            rows.push({ t, start: score, now: score + add / div + (pctNew - pctOld), bits });
+        });
+        if (!rows.length) return '';
+        rows.sort((a, b) => b.now - a.now);
+        const num = v => (Math.round(v * 100) / 100).toFixed(2);
+        const chg = v => { const c = Math.round(v * 100) / 100; return c === 0 ? '0.00' : (c > 0 ? '+' : '−') + Math.abs(c).toFixed(2); };
+        let h = '<h2>' + esc(season) + ' in season</h2><p class="small muted">Not official yet. The starting score is set on day one of the season and decides the draft. ' +
+            'This is the same calculation with this season’s results added as they are locked in. A new season joins the average before it has results, ' +
+            'which is why a long-standing team starts a year below where it finished the last one.</p><div class="scroll"><table class="inseason"><thead><tr><th></th><th>Team</th>' +
+            '<th class="num">Start of season</th><th class="num">In season</th><th class="num">Change</th><th>This season so far</th></tr></thead><tbody>';
+        rows.forEach((x, i) => {
+            h += '<tr><td class="rank">' + (i + 1) + '</td><td>' + teamCell(lv, x.t) + '</td><td class="num">' + num(x.start) + '</td><td class="num"><b>' + num(x.now) +
+                '</b></td><td class="num">' + chg(x.now - x.start) + '</td><td class="small">' + esc(x.bits.join(' · ')) + '</td></tr>';
+        });
+        h += '</tbody></table></div><p class="small muted">' + (final ? 'Regular season complete. ' : 'Through week ' + Math.max(wi.week - 1, 0) +
+            '. The two points titles and Bottom 4 (seeds 9 to 12) go in when the regular season ends. ') +
+            'Playoff results, relegation, last in points and records are added at the end of the season, on the commissioner’s approval. Teams outside the Top Level keep their starting score.</p>';
+        return h;
     }
 
     // ---------- Power rankings (build spec, section 5). Every figure is worked out here from Sleeper and the trade chart. ----------

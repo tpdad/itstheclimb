@@ -179,10 +179,11 @@ const Docs = (() => {
         });
         return h + '</tbody></table></div><details><summary>Every column from the workbook</summary>' + table(rows.map(x => x.r), head) + '</details>';
     }
-    async function rankings() {
+    // extra: anything the page wants shown straight after the official standings (the in-season number).
+    async function rankings(extra) {
         const d = await load('rankings');
         const S = d.sheets, idx = await teamIndex();
-        return '<h2>Dynasty Rankings</h2>' + source(d) + standings(S.Rankings, idx, true) +
+        return '<h2>Dynasty Rankings</h2>' + source(d) + standings(S.Rankings, idx, true) + (extra || '') +
             '<details><summary>How points are scored</summary>' + table(S.Scoring) + '</details>' +
             '<details><summary>Retired</summary>' + standings(S.Retired, [], false) + '</details>';
     }
