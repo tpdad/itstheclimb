@@ -399,7 +399,7 @@ label.pk { cursor: pointer; } .pk.on { background: var(--lead); border-width: 3p
 .pk input { width: 20px; height: 20px; flex: none; accent-color: #5B1F86; }
 .pn { flex: 1; min-width: 0; } .pn small { color: var(--muted); white-space: nowrap; } .pv { font-family: var(--disp); font-size: 1.15rem; } .pr { width: 1.9em; text-align: right; font-family: var(--disp); font-size: .9rem; color: var(--muted); }
 .tally { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 18px 0 8px; padding: 10px 16px; border: 3px solid var(--out); border-radius: 16px; background: var(--card); box-shadow: 5px 5px 0 var(--out); }
-.tally b { font-family: var(--disp); font-weight: 400; font-size: 1.4rem; } .tally span { flex: 1; min-width: 150px; } .tally.good { background: var(--lead); }
+.tally b { font-family: var(--disp); font-weight: 400; font-size: 1.4rem; } .tally span { flex: 1; min-width: 150px; } .tally.good { background: var(--lead); } .tally.fail { border-color: #B42318; } .tally b.warn { display: block; font: 700 .95rem Arial, sans-serif; color: #B42318; } :root[data-theme="dark"] .tally b.warn { color: #FF9C8F; }
 .clock { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; padding: 14px 18px; margin: 10px 8px 12px 0; border: 3px solid var(--out); border-radius: 16px; background: var(--card); box-shadow: 5px 5px 0 var(--out); }
 .clock.mine { background: var(--accent-2); color: var(--dark); } .clock .cl { display: block; font-size: .78rem; font-weight: 700; } .clock .cn { display: block; font-family: var(--disp); font-weight: 400; font-size: 1.6rem; line-height: 1.2; }
 .clock .nx .tchip { margin: 4px 5px 0 0; }

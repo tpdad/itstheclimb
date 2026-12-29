@@ -86,7 +86,7 @@ const Drops = (() => {
         const entry = () => ({ type: 'drops', team: rid, user, players: Array.from(e.players), use: e.use, buy: Array.from(e.buy), buyPlayers: Array.from(e.buyPlayers) });
         const rowFor = (id, set, other) => { const n = nm(id), on = set.has(id); return '<label class="pk' + (on ? ' on' : '') + (other.has(id) ? ' off' : '') + '"><input type="checkbox" data-id="' + esc(id) + '"' + (on ? ' checked' : '') + (other.has(id) ? ' disabled' : '') + '>' +
             '<span class="pn"><b>' + esc(n[0]) + '</b> <small>' + esc(n[1]) + (v.row(id) ? ' &middot; #' + v.row(id)[0] : ' &middot; not on the list') + '</small></span><span class="pv">' + (v.points(id) || 1) + '</span></label>'; };
-        const draw = msg => {
+        const draw = (msg, failed) => {
             const k = M.check(x.d, c, x.traded, rid, roster, entry());
             let h = '<div class="mehead"><div>' + chip(rid, x.name(rid)) + ' <span class="small muted">as ' + esc(user) + '</span></div><button type="button" class="linkish" id="switch">Not you? Switch team</button></div>';
             h += '<div class="facts"><div><span>You owe</span><b>' + t.owes + '</b></div><div><span>From returned picks</span><b>' + t.earned + '</b></div><div><span>Used on buybacks</span><b>' + t.spent + '</b></div><div><span>Left to use</span><b>' + t.left + '</b></div></div>';
@@ -102,8 +102,8 @@ const Drops = (() => {
                 if (e.buy.size) h += '<h3>Paid for with</h3><div class="pks" id="buyp">' + v.listed.concat(others).map(id => rowFor(id, e.buyPlayers, e.players)).join('') + '</div>';
             }
             const enough = !k.problems.length;
-            h += '<div class="tally' + (enough ? ' good' : '') + '" role="status"><b>' + k.total + ' of ' + t.owes + '</b><span>' + (enough ? (k.total > t.owes ? 'Covered, with ' + (k.total - t.owes) + ' over. No change is given.' : 'Covered.') : esc(k.problems[0])) + '</span>' +
-                '<button type="button" class="btn" id="save"' + (enough ? '' : ' disabled') + '>' + (was ? 'Save the change' : 'Save my drops') + '</button></div><p id="said" class="small" role="status">' + esc(msg || '') + '</p>';
+            h += '<div class="tally' + (failed || x.trouble ? ' fail' : enough ? ' good' : '') + '" role="status"><b>' + k.total + ' of ' + t.owes + '</b><span>' + (enough ? (k.total > t.owes ? 'Covered, with ' + (k.total - t.owes) + ' over. No change is given.' : 'Covered.') : esc(k.problems[0])) + (failed ? ' <b class="warn">' + esc(msg) + '</b>' : x.trouble ? ' <b class="warn">Saving is not open yet, so nothing here is kept.</b>' : '') + '</span>' +
+                '<button type="button" class="btn" id="save"' + (enough && !x.trouble ? '' : ' disabled') + '>' + (x.trouble ? 'Not open yet' : was ? 'Save the change' : 'Save my drops') + '</button></div><p id="said" class="small" role="status">' + esc(failed ? '' : msg || '') + '</p>';
             const past = drops().rows().filter(r => r.post.type === 'drops' && +r.post.team === rid).reverse();
             if (past.length) h += '<details><summary>History (' + past.length + ')</summary><ul class="small">' + past.slice(0, 20).map((r, i) => '<li>' + when(r.at) + ', typed as ' + esc(r.post.user) + ': ' + ((r.post.players || []).concat(r.post.buyPlayers || []).map(id => esc(nm(String(id))[0])).join(', ') || 'no players') + (r.post.use ? ', and ' + plural(+r.post.use, 'drop point') : '') + (was && r.at === was.at ? ' <b>(counts)</b>' : '') + '</li>').join('') + '</ul></details>';
             box.innerHTML = h;
@@ -115,7 +115,7 @@ const Drops = (() => {
             box.querySelector('#save').onclick = async ev => {
                 ev.target.disabled = true; ev.target.textContent = 'Saving…';
                 try { await drops().add(entry()); x.saved = M.latest(drops().rows(), x.owners); editor(box, x, rid, user, change); const s = document.getElementById('said'); if (s) { s.textContent = 'Saved. You can change it any time before your drops are due.'; } }
-                catch (err) { draw('Not saved. ' + err.message); }
+                catch (err) { draw('Not saved. ' + err.message, true); }
             };
         };
         const redraw = id => { const y = window.scrollY; draw(); const q = Array.from(box.querySelectorAll('input[data-id]')).find(i => i.dataset.id === id && !i.disabled); window.scrollTo(0, y); if (q) q.focus({ preventScroll: true }); };

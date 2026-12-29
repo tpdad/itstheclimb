@@ -75,6 +75,9 @@ const ITC = {
         // Finish of each team that stays: 0 Championship opponent, 1 second round loser, 2 first round loser, 3 non-playoff.
         finish: { 3: 0, 1: 0, 12: 1, 5: 1, 6: 2, 8: 2, 4: 3, 2: 3 },
         toDispersal: [3, 1],            // teams whose drops go into the dispersal draft because the pool is under the floor
+        // Where drops and draft picks are kept. 'messages': in the folder the Office's messages use, which is already open (2026-12-29,
+        // because Google would not let the commissioner into Firebase). 'locked': the add-only folder, once its rules are published.
+        store: 'messages',
         measured: null                  // the official floor measurement, once the commissioner says relegation is settled
     },
     // The league database: weekly write-ups and the commissioner's messages.
