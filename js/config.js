@@ -66,6 +66,17 @@ const ITC = {
         TE: ['https://datawrapper.dwcdn.net/dEwpT/1/dataset.csv', 'TEP Value'],
         picks: { 2027: { 1: 57, 2: 39, 3: 28 }, 2028: { 1: 43, 2: 23, 3: 10 }, 2029: { 1: 43, 2: 23, 3: 10 } }
     },
+    // THE OFFSEASON (Top Level). Teams are Sleeper roster numbers. Who went down and who finished where is the commissioner's call:
+    // change these only on his word. Every point value and rule number comes from data/droplist.js, not from here.
+    offseason: {
+        season: 2027,
+        relegated: [9, 11, 7, 10],      // dolphins, Bed Bugs, Red Hulks, Broncos
+        maybe: { 7: 'The Red Hulks can still save themselves in week 17. If they do, this is worked out again without them.' },
+        // Finish of each team that stays: 0 Championship opponent, 1 second round loser, 2 first round loser, 3 non-playoff.
+        finish: { 3: 0, 1: 0, 12: 1, 5: 1, 6: 2, 8: 2, 4: 3, 2: 3 },
+        toDispersal: [3, 1],            // teams whose drops go into the dispersal draft because the pool is under the floor
+        measured: null                  // the official floor measurement, once the commissioner says relegation is settled
+    },
     // The league database: weekly write-ups and the commissioner's messages.
     feed: { project: 'itc-league', collection: 'feed', updates: 'updates' }
 };

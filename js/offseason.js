@@ -57,10 +57,16 @@ const Offseason = (() => {
 
     // ---------- Offseason home ----------
     async function index() {
-        const { d, lv } = await load();
+        const { d, lv } = await load(), x = await Drops.load(false), p = Drops.poolOf(x);
         let h = '<div class="banner"><img class="blogo" src="icons/logo.png" alt=""><div class="bn"><h1>Offseason</h1><div class="sub">Drops, tiers and the dispersal draft. ' +
             'Top Level only: these rules do not apply in the Mid League or The Cellar.</div></div></div>' + banner(d) +
-            '<p class="cta"><a class="btn" href="#offseason/list">See the drop list</a></p>';
+            '<p class="cta"><a class="btn" href="#offseason/drops">Set your drops</a> <a class="btn" href="#offseason/draft">Draft room</a> <a class="btn ghost" href="#offseason/pool">Dispersal pool</a> <a class="btn ghost" href="#offseason/list">Drop list</a></p>';
+        const maybe = ITC.offseason.maybe;
+        h += Object.keys(maybe).map(r => '<div class="note"><p><b>Not settled yet.</b> ' + esc(maybe[r]) + '</p></div>').join('');
+        h += '<h2>What each team owes</h2>' + Drops.owesTable(x);
+        h += '<h2>The dispersal pool</h2><div class="facts"><div><span>Pool</span><b>' + p.measured + '</b></div><div><span>Floor</span><b>' + p.need + '</b></div><div><span>Short by</span><b>' + Math.max(0, p.need - p.measured) + '</b></div></div>' +
+            (p.measured < p.need ? '<p>The pool is under the floor, so both Championship opponents put their drops into the dispersal draft. <a href="#offseason/pool">See the pool</a></p>' : '<p><a href="#offseason/pool">See the pool</a></p>');
+        h += Drops.picksTables(x);
 
         const all = lv.teams.map(t => ({ t, s: sheet(d, t) })).sort((a, b) => b.s.points - a.s.points || a.t.name.localeCompare(b.t.name));
         const most = Math.max.apply(null, all.map(x => x.s.points).concat([1]));
@@ -76,14 +82,15 @@ const Offseason = (() => {
         h += '<h2>Points each team must drop</h2><div class="owed">' + d.owed.map(o => '<div class="ow"><b>' + o[1] + '</b><span>' + esc(o[0]) + '</span></div>').join('') + '</div>';
         h += '<h2>Order of events</h2><div class="stepsg">' + d.order.map((o, i) => '<div class="stepc"><span class="sn">' + (i + 1) + '</span><span>' + esc(o[2]) + '</span></div>').join('') + '</div>';
         h += '<p>The full rules: ' + con(d, d.a4, 'Amendment IV') + ' and ' + con(d, d.a5, 'Amendment V') + ' of the Constitution.</p>';
-        h += '<h2>Still to come</h2><ul class="soon"><li>Drop points for returned picks, and buybacks</li><li>Set your drops</li><li>Dispersal pool</li><li>Draft room</li></ul>' + credit(d);
-        return h;
+        return h + credit(d);
     }
 
     // ---------- The list ----------
     async function list() {
         const { d, owner } = await load();
-        const who = id => owner[id] ? teamCell(owner[id]) : '<span class="muted">Not on a Top Level team</span>';
+        const down = t => ITC.offseason.relegated.indexOf(t.rosterId) >= 0;
+        const who = id => !owner[id] ? '<span class="muted">Not on a Top Level team</span>' : down(owner[id]) ? '<b>Dispersal draft</b>' + (ITC.offseason.maybe[owner[id].rosterId] ? ' *' : '') : teamCell(owner[id]);
+        const tint = id => !owner[id] ? '' : ' class="tm tm-' + (down(owner[id]) ? 0 : owner[id].rosterId) + '"';
         let h = '<p><a href="#offseason">&larr; Offseason</a></p><h1>Drop list</h1>' + banner(d);
         h += '<h2>Points by tier</h2><div class="scroll"><table><thead><tr><th>Tier</th><th>Ranks</th><th class="num">Points each</th></tr></thead><tbody>';
         d.scale.forEach((p, i) => {
@@ -93,13 +100,13 @@ const Offseason = (() => {
         });
         h += '</tbody></table></div><p class="small muted">Every player in a tier is worth the same, including those in the last tier who rank past 100. The top 100 add up to ' + d.top100Total + ' points on this list.</p>';
 
-        h += '<h2>The list</h2><div class="scroll"><table class="droplist"><thead><tr><th class="num">Rank</th><th>Player</th><th>Pos</th>' +
+        h += '<h2>The list</h2><p class="small">Rows are colored by team. Gray players are on a relegated team and go into the dispersal draft.' + (Object.keys(ITC.offseason.maybe).length ? ' * ' + esc(Object.values(ITC.offseason.maybe).join(' ')) : '') + '</p><div class="scroll"><table class="droplist"><thead><tr><th class="num">Rank</th><th>Player</th><th>Pos</th>' +
             '<th class="opt">NFL</th><th class="num">Points</th><th>Top Level team</th></tr></thead><tbody>';
         let tier = 0;
         d.overall.forEach(r => {
             if (r[4] !== tier) h += '<tr class="tierrow"><td colspan="6">Tier ' + r[4] + '</td></tr>';
             tier = r[4];
-            h += '<tr' + (r[6] ? '' : ' class="out"') + '><td class="num">' + r[0] + '</td><td><b>' + esc(r[1]) + '</b></td><td>' + esc(r[2]) +
+            h += '<tr' + tint(r[5]) + '><td class="num">' + r[0] + '</td><td><b>' + esc(r[1]) + '</b></td><td>' + esc(r[2]) +
                 '</td><td class="opt">' + esc(r[3]) + '</td><td class="num">' + (r[6] || '–') + '</td><td>' + who(r[5]) + '</td></tr>';
         });
         h += '</tbody></table></div>';
@@ -135,10 +142,12 @@ const Offseason = (() => {
         if (s.scoring.length < 8) h += '<div class="note"><p><b>Fewer than 8 on the list.</b> This team has ' + plural(s.scoring.length, 'player') +
             ' in the posted tiers. The Constitution has an exception for this:</p>' + rules(d.exceptions) + '</div>';
 
-        h += '<h2>What you will owe</h2><p>Set by where you finish the season.</p><div class="scroll"><table><thead><tr><th>Season finish</th>' +
+        const fin = ITC.offseason.finish[t.rosterId], isDown = ITC.offseason.relegated.indexOf(t.rosterId) >= 0;
+        if (isDown) h += '<h2>Relegated</h2><p>This roster goes into the <a href="#offseason/pool">dispersal pool</a>.' + (ITC.offseason.maybe[t.rosterId] ? ' ' + esc(ITC.offseason.maybe[t.rosterId]) : '') + '</p>';
+        else if (fin !== undefined) h += '<h2>What you owe</h2><p><b>' + d.owed[fin][1] + ' drop points</b> (' + esc(d.owed[fin][0]) + '), before your returned picks and buybacks are counted.</p><p><a class="btn" href="#offseason/drops">Set your drops</a></p>';
+        else h += '<h2>What you will owe</h2><p>Set by where you finish the season.</p><div class="scroll"><table><thead><tr><th>Season finish</th>' +
             '<th class="num">Points to drop</th></tr></thead><tbody>' + d.owed.map(o => '<tr><td>' + esc(o[0]) + '</td><td class="num">' + o[1] +
-            '</td></tr>').join('') + '</tbody></table></div><p class="small muted">Picks returned to relegated teams can count toward this. ' +
-            'That part of the sheet is not built yet.</p>';
+            '</td></tr>').join('') + '</tbody></table></div>';
 
         h += '<h2>Too many good players</h2>';
         h += s.over.length ? '<p class="notice"><b>Over the line as the roster stands.</b> ' + esc(overText(s)) + '.</p>'
@@ -163,6 +172,9 @@ const Offseason = (() => {
         if (!sub) return index();
         if (sub === 'list') return list();
         if (sub === 'team') return team(arg);
+        if (sub === 'drops') return Drops.page();
+        if (sub === 'pool') return Drops.poolPage();
+        if (sub === 'draft') return Draft.page(arg);
         return Promise.resolve('<h1>Page not found</h1><p><a href="#offseason">Back to Offseason</a></p>');
     }
     return { page, sheet };

@@ -13,6 +13,7 @@
 <style>
 label.f { display: block; margin: 12px 0 4px; font-weight: 700; }
 input[type=text], input[type=password], textarea { width: 100%; padding: 8px; }
+select, input[type=number] { max-width: 100%; padding: 8px; font: inherit; }
 textarea { min-height: 220px; }
 button { font: inherit; font-weight: 700; padding: 7px 16px 9px; border: 3px solid var(--dark); background: var(--accent); color: #fff; border-radius: 12px; cursor: pointer; margin: 10px 8px 0 0; box-shadow: var(--puff), 4px 4px 0 var(--dark); }
 button.plain { background: #fff; color: var(--dark); }
@@ -34,8 +35,20 @@ button:disabled { opacity: .5; cursor: default; }
 <div><button class="plain" id="preview">Preview</button><button id="post" disabled>Post to the league</button></div>
 <p id="status" class="small"></p>
 <div id="shown"></div>
+
+<h2>Dispersal draft</h2>
+<p>Set the order, start the draft, undo a pick, or pick for a team that is away.</p>
+<div id="draftdesk"><button type="button" id="dk-open">Open the draft controls</button></div>
 </main>
 <script src="js/config.js"></script>
+<script src="js/sleeper.js"></script>
+<script src="js/docs.js"></script>
+<script src="js/ledger.js"></script>
+<script src="js/dropmath.js"></script>
+<script src="js/draftmath.js"></script>
+<script src="js/drops.js"></script>
+<script src="js/draft.js"></script>
 <script src="js/desk.js"></script>
+<script src="js/draftdesk.js"></script>
 </body>
 </html>
